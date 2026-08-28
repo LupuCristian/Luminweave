@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title description">
+  <title id="title">Luminweave</title>
+  <desc id="description">A field of warm ceramic hexagonal fragments resolving into a luminous connected form.</desc>
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26141d" />
+      <stop offset="0.58" stop-color="#432536" />
+      <stop offset="1" stop-color="#183b35" />
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f4cb82" stop-opacity=".42" />
+      <stop offset="1" stop-color="#f4cb82" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ceramic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff9eb" />
+      <stop offset=".52" stop-color="#e9cfa7" />
+      <stop offset="1" stop-color="#c79970" />
+    </linearGradient>
+    <linearGradient id="resolved" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe3a6" />
+      <stop offset=".48" stop-color="#e9b96a" />
+      <stop offset="1" stop-color="#9fc4a9" />
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#12080d" flood-opacity=".38" />
+    </filter>
+    <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="9" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+    <pattern id="grain" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#fff8e8" opacity=".055" />
+      <circle cx="15" cy="13" r=".8" fill="#fff8e8" opacity=".04" />
+    </pattern>
+    <symbol id="tile" viewBox="0 0 100 116">
+      <path d="M50 2 94 28v60l-44 26L6 88V28Z" />
+      <path d="M50 9 87 31v54l-37 22L13 85V31Z" fill="none" stroke="#fff9e9" stroke-opacity=".28" />
+    </symbol>
+  </defs>
+
+  <rect width="1200" height="520" rx="30" fill="url(#ground)" />
+  <rect width="1200" height="520" rx="30" fill="url(#grain)" />
+  <circle cx="915" cy="252" r="300" fill="url(#halo)" />
+  <path d="M0 438C184 360 286 470 455 406s258-59 391-4 244 39 354-30v148H0Z" fill="#102a27" opacity=".38" />
+  <path d="M0 454c184-78 286 32 455-32s258-59 391-4 244 39 354-30" fill="none" stroke="#f5d59b" stroke-opacity=".09" stroke-width="2" />
+
+  <g transform="translate(78 85)">
+    <g transform="translate(0 0)" filter="url(#glow)">
+      <path d="M35 3 65 20v35L35 72 5 55V20Z" fill="none" stroke="#f3c878" stroke-width="3" />
+      <path d="M35 14 55 26v23L35 60 15 49V26Z" fill="none" stroke="#9fc4a9" stroke-width="3" />
+      <path d="M35 24 46 30v13l-11 7-11-7V30Z" fill="#f3c878" />
+    </g>
+    <text x="0" y="144" fill="#fff8e9" font-family="Georgia, 'Times New Roman', serif" font-size="72" font-weight="600" letter-spacing="-3">Luminweave</text>
+    <text x="3" y="190" fill="#efcf99" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="4.5">BUILD THE ALMOST · RESOLVE THE WHOLE</text>
+    <path d="M3 226h356" stroke="#f2d39e" stroke-opacity=".28" />
+    <text x="3" y="270" fill="#f9ead0" opacity=".82" font-family="Arial, Helvetica, sans-serif" font-size="20">A calm, constructive pattern game</text>
+    <text x="3" y="302" fill="#f9ead0" opacity=".6" font-family="Arial, Helvetica, sans-serif" font-size="16">Deterministic C# · Offline PWA · Local-first</text>
+  </g>
+
+  <g transform="translate(684 48)" filter="url(#shadow)">
+    <g fill="url(#ceramic)" stroke="#f8e2ba" stroke-width="2">
+      <use href="#tile" x="96" y="0" width="100" height="116" opacity=".66" />
+      <use href="#tile" x="48" y="84" width="100" height="116" opacity=".82" />
+      <use href="#tile" x="144" y="84" width="100" height="116" />
+      <use href="#tile" x="240" y="84" width="100" height="116" opacity=".72" />
+      <use href="#tile" x="0" y="168" width="100" height="116" opacity=".62" />
+      <use href="#tile" x="96" y="168" width="100" height="116" />
+      <use href="#tile" x="192" y="168" width="100" height="116" />
+      <use href="#tile" x="288" y="168" width="100" height="116" opacity=".74" />
+      <use href="#tile" x="48" y="252" width="100" height="116" opacity=".67" />
+      <use href="#tile" x="144" y="252" width="100" height="116" />
+      <use href="#tile" x="240" y="252" width="100" height="116" opacity=".84" />
+      <use href="#tile" x="96" y="336" width="100" height="116" opacity=".62" />
+    </g>
+
+    <g fill="url(#resolved)" stroke="#ffe5a9" stroke-width="3" filter="url(#glow)">
+      <use href="#tile" x="144" y="84" width="100" height="116" />
+      <use href="#tile" x="96" y="168" width="100" height="116" />
+      <use href="#tile" x="192" y="168" width="100" height="116" />
+      <use href="#tile" x="144" y="252" width="100" height="116" />
+    </g>
+
+    <g fill="none" stroke="#684053" stroke-width="5" stroke-linecap="round">
+      <path d="M184 126c10-12 25-12 36 0-11 12-26 12-36 0Z" />
+      <path d="M136 210c10-12 25-12 36 0-11 12-26 12-36 0Z" />
+      <path d="M232 210c9-9 18-9 27 0s18 9 27 0" />
+      <path d="m194 304 10-17 10 17-10 17Z" />
+    </g>
+    <g fill="#fff4d4">
+      <circle cx="194" cy="193" r="5" />
+      <circle cx="242" cy="277" r="5" />
+      <circle cx="194" cy="277" r="5" />
+      <circle cx="242" cy="193" r="5" />
+    </g>
+  </g>
+
+  <rect x="1" y="1" width="1198" height="518" rx="29" fill="none" stroke="#fff7e8" stroke-opacity=".12" stroke-width="2" />
+</svg>

@@ -1,0 +1,33 @@
+<div class="specimen-thumb" role="img" aria-label="@ContourDescription">
+    @foreach (var item in Specimen.Fragments)
+    {
+        var coordinate = new HexCoord(item.Q, item.R);
+        var (left, top) = BoardProjection.Center(coordinate);
+        var fragment = new Fragment($"archive-{Specimen.Id}-{item.Q}-{item.R}", item.Glyphs, item.Kind);
+        <div class="thumb-fragment @(!item.IsResolved ? "is-dim" : string.Empty)"
+             style="left:@(left.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;top:@(top.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%">
+            <FragmentVisual Fragment="fragment" Rotation="item.Rotation" IsResolved="item.IsResolved" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ArchivedSpecimen Specimen { get; set; }
+
+    private string ContourDescription
+    {
+        get
+        {
+            if (Specimen.Fragments.Count == 0)
+            {
+                return $"{Specimen.Name}, an empty archived contour.";
+            }
+
+            var width = Specimen.Fragments.Max(item => item.Q) - Specimen.Fragments.Min(item => item.Q) + 1;
+            var height = Specimen.Fragments.Max(item => item.R) - Specimen.Fragments.Min(item => item.R) + 1;
+            return $"{Specimen.Name}: {Specimen.Fragments.Count} fragments spanning approximately {width} columns and {height} rows; " +
+                   $"{Specimen.ResolvedCount} resolved; {Specimen.Holes} enclosed {(Specimen.Holes == 1 ? "chamber" : "chambers")}.";
+        }
+    }
+}

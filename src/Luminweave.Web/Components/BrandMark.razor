@@ -1,0 +1,32 @@
+<svg class="brand-mark" width="@Size" height="@Size" viewBox="0 0 64 64" role="img" aria-label="@Label">
+    <defs>
+        <linearGradient id="brandPetal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#dc826b" />
+            <stop offset="1" stop-color="#a94862" />
+        </linearGradient>
+        <linearGradient id="brandJade" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#32665e" />
+            <stop offset="1" stop-color="#78a18b" />
+        </linearGradient>
+        <filter id="brandShadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#402a35" flood-opacity=".18" />
+        </filter>
+    </defs>
+    <g filter="url(#brandShadow)">
+        <path d="M32 4 45.2 11.6v15.2L32 34.4l-13.2-7.6V11.6Z" fill="#f2c769" />
+        <path d="m17.8 28.5 13.2 7.6v15.3L17.8 59 4.6 51.4V36.1Z" fill="url(#brandJade)" />
+        <path d="m46.2 28.5 13.2 7.6v15.3L46.2 59 33 51.4V36.1Z" fill="url(#brandPetal)" />
+    </g>
+    <path d="M32 12v14M11.5 39.8l12 7M52.5 39.8l-12 7" fill="none" stroke="#fff8e9" stroke-width="2.2" stroke-linecap="round" opacity=".88" />
+    <circle cx="32" cy="20" r="2.4" fill="#5c3449" />
+    <path d="m12 42 3-3 3 3-3 3Z" fill="#fff8e9" />
+    <path d="M46.5 41c2.8-3 5.2-3 7.8 0-2.8 3-5.2 3-7.8 0Z" fill="#fff8e9" />
+</svg>
+
+@code {
+    [Parameter]
+    public int Size { get; set; } = 40;
+
+    [Parameter]
+    public string Label { get; set; } = "Luminweave mark";
+}

@@ -1,0 +1,106 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
+
+<dialog class="confirmation-dialog"
+        @ref="_dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="@TitleId"
+        aria-describedby="@DescriptionId"
+        @oncancel="CancelAsync">
+    <span class="confirmation-mark" aria-hidden="true">⌁</span>
+    <p class="eyebrow">@Eyebrow</p>
+    <h2 id="@TitleId">@Title</h2>
+    <p id="@DescriptionId">@Description</p>
+    <div class="confirmation-actions">
+        <button class="button button-primary" type="button" autofocus @onclick="CancelAsync">@SafeActionLabel</button>
+        <button class="button button-quiet" type="button" @onclick="ConfirmAsync">@ConfirmActionLabel</button>
+    </div>
+</dialog>
+
+@code {
+    private readonly string _id = $"confirmation-{Guid.NewGuid():N}";
+    private ElementReference _dialog;
+    private IJSObjectReference? _module;
+    private bool _renderedOpen;
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Eyebrow { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Description { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string SafeActionLabel { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string ConfirmActionLabel { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    private string TitleId => $"{_id}-title";
+
+    private string DescriptionId => $"{_id}-description";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_renderedOpen == IsOpen)
+        {
+            return;
+        }
+
+        _module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./js/dialog.js");
+        await _module.InvokeVoidAsync(IsOpen ? "showModal" : "close", _dialog);
+        _renderedOpen = IsOpen;
+    }
+
+    private async Task CancelAsync()
+    {
+        await CloseBeforeCallbackAsync();
+        await OnCancel.InvokeAsync();
+    }
+
+    private async Task ConfirmAsync()
+    {
+        await CloseBeforeCallbackAsync();
+        await OnConfirm.InvokeAsync();
+    }
+
+    private async ValueTask CloseBeforeCallbackAsync()
+    {
+        if (!_renderedOpen || _module is null)
+        {
+            return;
+        }
+
+        await _module.InvokeVoidAsync("close", _dialog);
+        _renderedOpen = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _module.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException)
+        {
+            // The browser already tore down the component's JavaScript runtime.
+        }
+    }
+}

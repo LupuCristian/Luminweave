@@ -1,0 +1,235 @@
+@page "/archive"
+@implements IDisposable
+@inject GameSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Archive Loom — Luminweave</PageTitle>
+
+<section class="archive-page page-width" aria-labelledby="archive-title">
+    <header class="archive-hero">
+        <div>
+            <p class="eyebrow">The Archive Loom</p>
+            <h1 id="archive-title">A memory made by hand.</h1>
+            <p>This local drawer keeps your 24 most recent specimens. When it is full, a new specimen makes room by releasing the oldest.</p>
+        </div>
+        @if (Session.IsInitialized && !Session.IsArchiveReadBlocked)
+        {
+            <div class="archive-totals" aria-label="Archive totals">
+                <div><strong>@Session.Profile.CompletedExpeditions</strong><span>weaves</span></div>
+                <div><strong>@Session.Profile.BestResolvedCount</strong><span>best resolved</span></div>
+                <div><strong>@Session.Profile.LongestWave</strong><span>longest wave</span></div>
+            </div>
+        }
+    </header>
+
+    @if (!Session.IsInitialized)
+    {
+        <div class="archive-loading" role="status">Opening the drawers…</div>
+    }
+    else if (Session.IsArchiveReadBlocked && Session.Profile.Specimens.Count == 0)
+    {
+        <div class="empty-archive" role="status">
+            <div class="empty-medallion"><BrandMark Size="72" /></div>
+            <p class="eyebrow">The drawers stayed closed</p>
+            <h2>Existing archive data could not be read safely.</h2>
+            <p>Nothing has been overwritten. Reload to try again, or clear this site's browser data only if the problem continues and you accept removing its local archive.</p>
+            <NavLink class="button button-quiet button-large" href="play">Return to the weave</NavLink>
+        </div>
+    }
+    else if (Session.Profile.Specimens.Count == 0)
+    {
+        <div class="empty-archive">
+            <div class="empty-medallion"><BrandMark Size="72" /></div>
+            <p class="eyebrow">Drawer one is empty</p>
+            <h2>Your first contour will live here.</h2>
+            <p>Complete twelve placements. The archive preserves the result whether it is tidy, strange, ambitious, or unfinished.</p>
+            <NavLink class="button button-primary button-large" href="play">Begin the first weave <span aria-hidden="true">→</span></NavLink>
+        </div>
+    }
+    else
+    {
+        var pendingSpecimenId = Session.HasUnpersistedCompletion
+            ? Session.JustArchived?.Id
+            : null;
+        var pendingReadFailure = pendingSpecimenId is not null && Session.HasStorageReadFailure;
+        <div class="heirloom-banner">
+            <div class="heirloom-icon" aria-hidden="true">
+                @if (Session.Profile.Heirloom is { } signature)
+                {
+                    <FragmentVisual Fragment="@(new Fragment("current-heirloom", signature, FragmentKind.Archive))" IsResolved="true" />
+                }
+            </div>
+            <div>
+                <span class="guide-label">
+                    @(pendingReadFailure
+                        ? "Local archive needs attention"
+                        : pendingSpecimenId is null ? "Current heirloom" : "Waiting for local save")
+                </span>
+                <h2>@Session.Profile.Specimens[0].Name</h2>
+                <p>
+                    @(pendingReadFailure
+                        ? "This contour exists only in this tab because unreadable local data was left untouched."
+                        : pendingSpecimenId is null
+                        ? "Its boundary glyphs will occupy the center of your next observation plate."
+                        : "This contour is visible in the current tab, but it is not installed on this device yet.")
+                </p>
+            </div>
+            @if (pendingReadFailure)
+            {
+                <p class="archive-reload-guidance"><strong>Use your browser's reload control to retry safely.</strong></p>
+            }
+            else
+            {
+                <button class="button button-primary" type="button" @onclick="BeginNextAsync">
+                    @(pendingSpecimenId is null ? "Begin a new weave" : "Retry saving to continue")
+                </button>
+            }
+        </div>
+
+        <div class="specimen-grid">
+            @foreach (var specimen in Session.Profile.Specimens)
+            {
+                var isPending = specimen.Id == pendingSpecimenId;
+                <article class="specimen-card">
+                    <SpecimenThumbnail Specimen="specimen" />
+                    <div class="specimen-copy">
+                        <span class="specimen-date">@specimen.ArchivedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
+                        <h2>@specimen.Name</h2>
+                        @if (isPending)
+                        {
+                            <span class="replay-fidelity pending">
+                                @(pendingReadFailure ? "Not saved · local data unreadable" : "Waiting for local save")
+                            </span>
+                        }
+                        else if (specimen.HasExactReplay)
+                        {
+                            <span class="replay-fidelity exact">Exact starting state saved</span>
+                        }
+                        else
+                        {
+                            <span class="replay-fidelity legacy">Legacy record · best-effort replay</span>
+                        }
+                        <dl>
+                            <div><dt>Resolved</dt><dd>@specimen.ResolvedCount</dd></div>
+                            <div><dt>Form</dt><dd>@specimen.LargestSpecimen</dd></div>
+                            <div><dt>Chambers</dt><dd>@specimen.Holes</dd></div>
+                            <div><dt>Harmony</dt><dd>@specimen.HarmonyRatio.ToString("P0")</dd></div>
+                        </dl>
+                        @if (isPending && pendingReadFailure)
+                        {
+                            <p class="specimen-reload-guidance">Reload before revisiting this contour.</p>
+                        }
+                        else
+                        {
+                            <button type="button" @onclick="() => ReplayAsync(specimen)">
+                                @(isPending
+                                    ? "Retry save, then revisit"
+                                    : specimen.HasExactReplay ? "Revisit exact seed" : "Revisit legacy seed")
+                                <code>@specimen.Seed.ToString("X8")[^8..]</code>
+                                <span aria-hidden="true">↗</span>
+                            </button>
+                        }
+                        @if (!specimen.HasExactReplay)
+                        {
+                            <p class="legacy-note">Its exact starting state is not available to this version, so the reconstruction may differ.</p>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+<ConfirmationDialog IsOpen="_confirmReplace"
+                    Eyebrow="Set this plate aside?"
+                    Title="Your unfinished weave has a local save."
+                    Description="@ReplaceDescription"
+                    SafeActionLabel="Keep current weave"
+                    ConfirmActionLabel="Replace and continue"
+                    OnCancel="CancelReplace"
+                    OnConfirm="ConfirmReplaceAsync" />
+
+@code {
+    private ArchivedSpecimen? _pendingReplay;
+    private bool _pendingFreshStart;
+    private bool _confirmReplace;
+
+    private int ActiveTurn => Session.State?.Turn ?? 0;
+
+    private string PendingStartDescription => _pendingReplay is { } specimen
+        ? specimen.HasExactReplay ? "this exact replay" : "this best-effort legacy replay"
+        : "a new weave";
+
+    private string ReplaceDescription =>
+        $"Starting {PendingStartDescription} will replace the save containing {ActiveTurn} placed " +
+        $"{(ActiveTurn == 1 ? "fragment" : "fragments")}. Your archived specimens remain safe.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        await Session.InitializeAsync();
+    }
+
+    private async Task ReplayAsync(ArchivedSpecimen specimen)
+    {
+        var wasWaitingForSave = Session.HasUnpersistedCompletion;
+        if (await Session.StartArchivedAsync(specimen))
+        {
+            Navigation.NavigateTo("/play");
+            return;
+        }
+
+        if (wasWaitingForSave)
+        {
+            Navigation.NavigateTo("/play");
+            return;
+        }
+
+        _pendingReplay = specimen;
+        _pendingFreshStart = false;
+        _confirmReplace = true;
+    }
+
+    private async Task BeginNextAsync()
+    {
+        if (Session.HasActiveExpedition)
+        {
+            _pendingReplay = null;
+            _pendingFreshStart = true;
+            _confirmReplace = true;
+            return;
+        }
+
+        await Session.StartAsync();
+        Navigation.NavigateTo("/play");
+    }
+
+    private void CancelReplace()
+    {
+        _confirmReplace = false;
+        _pendingReplay = null;
+        _pendingFreshStart = false;
+    }
+
+    private async Task ConfirmReplaceAsync()
+    {
+        var specimen = _pendingReplay;
+        var startFresh = _pendingFreshStart;
+        CancelReplace();
+
+        if (specimen is not null)
+        {
+            await Session.StartArchivedAsync(specimen, replaceActiveExpedition: true);
+        }
+        else if (startFresh)
+        {
+            await Session.StartAsync();
+        }
+
+        Navigation.NavigateTo("/play");
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

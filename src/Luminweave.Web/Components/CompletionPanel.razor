@@ -1,0 +1,87 @@
+<div class="completion-panel" role="region" aria-labelledby="completion-title">
+    @{ var request = ObservationRequests.For(State); }
+    <span class="completion-kicker">
+        @(StorageReadBlocked
+            ? "Local archive needs attention"
+            : RequiresSaveRetry ? "Waiting at the Archive Loom" : "Installed in the Archive Loom")
+    </span>
+    <h2 id="completion-title" tabindex="-1" @ref="_completionHeading">@Specimen.Name</h2>
+    @if (StorageReadBlocked)
+    {
+        <p>This contour exists only in this tab because existing local data was unreadable and left untouched. Share its summary if useful, then reload or clear this site's data before continuing.</p>
+    }
+    else if (RequiresSaveRetry)
+    {
+        <p>This finished contour is still present in this tab. Retry the local save now; if you reload first, the weave returns to the previous placement.</p>
+    }
+    else
+    {
+        <p>Nothing was lost. The contour you made will shape the heirloom at the center of your next weave.</p>
+    }
+
+    <dl class="completion-metrics">
+        <div><dt>Resolved</dt><dd>@State.Metrics.ResolvedCount</dd></div>
+        <div><dt>Largest form</dt><dd>@State.Metrics.LargestSpecimen</dd></div>
+        <div><dt>Chambers</dt><dd>@State.Metrics.Holes</dd></div>
+        <div><dt>Harmony</dt><dd>@State.Metrics.HarmonyRatio.ToString("P0")</dd></div>
+    </dl>
+
+    <div class="request-outcome @(request.IsComplete ? "is-observed" : string.Empty)">
+        <span aria-hidden="true">@(request.IsComplete ? "◆" : "◇")</span>
+        <p><strong>@(request.IsComplete ? "Observation fulfilled" : "A different truth emerged")</strong>@request.Title · @request.ProgressText @request.MeasureLabel</p>
+    </div>
+
+    @if (StorageReadBlocked)
+    {
+        <p class="reload-guidance"><strong>Use your browser's reload control to retry safely.</strong></p>
+    }
+    else
+    {
+        <button class="button button-primary" type="button" @onclick="OnNewWeave">
+            @(RequiresSaveRetry ? "Retry saving to continue" : "Weave from this heirloom") <span aria-hidden="true">→</span>
+        </button>
+    }
+    <div class="completion-links">
+        <button type="button" @onclick="OnShare">Share summary</button>
+        <NavLink href="archive">Open archive</NavLink>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(ShareMessage))
+    {
+        <p class="share-message" role="status">@ShareMessage</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required ArchivedSpecimen Specimen { get; set; }
+
+    [Parameter, EditorRequired]
+    public required GameState State { get; set; }
+
+    [Parameter]
+    public string? ShareMessage { get; set; }
+
+    [Parameter]
+    public bool RequiresSaveRetry { get; set; }
+
+    [Parameter]
+    public bool StorageReadBlocked { get; set; }
+
+    [Parameter]
+    public EventCallback OnShare { get; set; }
+
+    [Parameter]
+    public EventCallback OnNewWeave { get; set; }
+
+    private ElementReference _completionHeading;
+    private bool _hasFocusedHeading;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_hasFocusedHeading)
+        {
+            _hasFocusedHeading = true;
+            await _completionHeading.FocusAsync();
+        }
+    }
+}

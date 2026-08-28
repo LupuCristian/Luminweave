@@ -1,0 +1,244 @@
+@page "/settings"
+@inject GameSession Session
+@inject IBrowserEffects Effects
+
+<PageTitle>Settings — Luminweave</PageTitle>
+
+@if (!Session.IsInitialized)
+{
+    <section class="settings-loading page-width" role="status" aria-live="polite">
+        <BrandMark Size="54" />
+        <p>Reading your local preferences…</p>
+    </section>
+}
+else
+{
+    <section class="settings-page page-width" aria-labelledby="settings-title">
+        <header class="settings-hero">
+            <div>
+                <p class="eyebrow"><span aria-hidden="true">◆</span> A comfortable observation</p>
+                <h1 id="settings-title">Make the weave<br /><em>feel like yours.</em></h1>
+            </div>
+            <p>
+                Sound, touch, motion, and contrast are optional layers. The full rule remains readable
+                without any one of them, and every preference stays on this device.
+            </p>
+        </header>
+
+        <div class="settings-layout">
+            <div class="preference-column">
+                <fieldset class="settings-group">
+                    <legend>
+                        <span class="group-icon sound-icon" aria-hidden="true">♪</span>
+                        <span><strong>Sound &amp; touch</strong><small>Feedback you can hear or feel</small></span>
+                    </legend>
+
+                    <div class="preference-row">
+                        <div class="preference-copy">
+                            <label for="sound-enabled">Sound effects</label>
+                            <p id="sound-description">Ceramic turns, matching seams, and resolution chords.</p>
+                        </div>
+                        <input class="switch-input"
+                               id="sound-enabled"
+                               type="checkbox"
+                               checked="@_draft.SoundEnabled"
+                               disabled="@_isSaving"
+                               aria-describedby="sound-description"
+                               @onchange="SoundChangedAsync" />
+                    </div>
+
+                    <div class="volume-row @(!_draft.SoundEnabled ? "is-disabled" : string.Empty)">
+                        <div class="volume-heading">
+                            <label for="effects-volume">Effects volume</label>
+                            <output for="effects-volume" aria-live="polite">@_volumePercent%</output>
+                        </div>
+                        <input id="effects-volume"
+                               type="range"
+                               min="0"
+                               max="100"
+                               step="5"
+                               value="@_volumePercent"
+                               disabled="@(_isSaving || !_draft.SoundEnabled)"
+                               aria-valuetext="@($"{_volumePercent} percent")"
+                               @oninput="PreviewVolume"
+                               @onchange="VolumeChangedAsync" />
+                        <div class="range-ends" aria-hidden="true"><span>Quiet</span><span>Full</span></div>
+                        <button class="preview-button" type="button" disabled="@(_isSaving || !_draft.SoundEnabled || _volumePercent == 0)" @onclick="PreviewSoundAsync">
+                            <span aria-hidden="true">♬</span> Preview the resolution chord
+                        </button>
+                    </div>
+
+                    <div class="preference-row">
+                        <div class="preference-copy">
+                            <label for="haptics-enabled">Haptic feedback</label>
+                            <p id="haptics-description">A brief pulse for a resolved wave on supported touch devices.</p>
+                        </div>
+                        <input class="switch-input"
+                               id="haptics-enabled"
+                               type="checkbox"
+                               checked="@_draft.HapticsEnabled"
+                               disabled="@_isSaving"
+                               aria-describedby="haptics-description"
+                               @onchange="HapticsChangedAsync" />
+                    </div>
+                </fieldset>
+
+                <fieldset class="settings-group">
+                    <legend>
+                        <span class="group-icon visual-icon" aria-hidden="true">◐</span>
+                        <span><strong>Visual comfort</strong><small>Clarity without losing information</small></span>
+                    </legend>
+
+                    <div class="preference-row">
+                        <div class="preference-copy">
+                            <label for="reduce-motion">Reduce motion</label>
+                            <p id="motion-description">Replace pulsing previews and traveling animations with immediate state changes.</p>
+                        </div>
+                        <input class="switch-input"
+                               id="reduce-motion"
+                               type="checkbox"
+                               checked="@_draft.ReduceMotion"
+                               disabled="@_isSaving"
+                               aria-describedby="motion-description"
+                               @onchange="MotionChangedAsync" />
+                    </div>
+
+                    <div class="preference-row">
+                        <div class="preference-copy">
+                            <label for="high-contrast">High contrast</label>
+                            <p id="contrast-description">Strengthen text, focus rings, borders, and the separation between plate states.</p>
+                        </div>
+                        <input class="switch-input"
+                               id="high-contrast"
+                               type="checkbox"
+                               checked="@_draft.HighContrast"
+                               disabled="@_isSaving"
+                               aria-describedby="contrast-description"
+                               @onchange="ContrastChangedAsync" />
+                    </div>
+
+                    <div class="accessibility-note">
+                        <span aria-hidden="true">◇</span>
+                        <p>
+                            Luminweave also reads your browser’s reduced-motion and increased-contrast
+                            preferences the first time it starts. These controls let you override them here.
+                        </p>
+                    </div>
+                </fieldset>
+            </div>
+
+            <aside class="trust-column" aria-label="Privacy, offline use, and preference actions">
+                <section class="trust-card privacy-card">
+                    <span class="trust-icon" aria-hidden="true">⌂</span>
+                    <p class="eyebrow light">Private by design</p>
+                    <h2>Your archive stays with you.</h2>
+                    <ul>
+                        <li>No account, advertising identifier, or analytics profile.</li>
+                        <li>Settings, current weave, and specimens use this browser’s local storage.</li>
+                        <li>No gameplay or preference data is sent anywhere unless you explicitly use your device’s share action.</li>
+                    </ul>
+                </section>
+
+                <section class="trust-card offline-card">
+                    <span class="trust-icon" aria-hidden="true">⌁</span>
+                    <h2>Ready away from the network.</h2>
+                    <p>
+                        After the app has been installed or cached by your browser, weaving and the archive
+                        work offline. Clearing this site’s browser data also removes its local archive, so
+                        treat that action with care.
+                    </p>
+                </section>
+
+                <section class="trust-card reset-card">
+                    <div>
+                        <h2>Return to game defaults</h2>
+                        <p>This resets only the preferences above. Your tutorial progress, active weave, and archive remain untouched.</p>
+                    </div>
+                    <button class="button button-quiet" type="button" disabled="@_isSaving" @onclick="ResetPreferencesAsync">Reset preferences</button>
+                </section>
+
+                <div class="save-status @(_isSaving ? "is-saving" : string.Empty)" role="status" aria-live="polite" aria-atomic="true">
+                    <span aria-hidden="true">@(_isSaving ? "◌" : "✓")</span>
+                    @_saveStatus
+                </div>
+            </aside>
+        </div>
+    </section>
+}
+
+@code {
+    private GameSettings _draft = new();
+    private int _volumePercent = 65;
+    private bool _isSaving;
+    private string _saveStatus = "Preferences are saved automatically.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.InitializeAsync();
+        _draft = Session.Settings;
+        _volumePercent = (int)Math.Round(_draft.Volume * 100, MidpointRounding.AwayFromZero);
+        _saveStatus = Session.PersistenceWarning ?? _saveStatus;
+    }
+
+    private Task SoundChangedAsync(ChangeEventArgs args) =>
+        PersistAsync(_draft with { SoundEnabled = Checked(args) });
+
+    private Task HapticsChangedAsync(ChangeEventArgs args) =>
+        PersistAsync(_draft with { HapticsEnabled = Checked(args) });
+
+    private Task MotionChangedAsync(ChangeEventArgs args) =>
+        PersistAsync(_draft with { ReduceMotion = Checked(args) });
+
+    private Task ContrastChangedAsync(ChangeEventArgs args) =>
+        PersistAsync(_draft with { HighContrast = Checked(args) });
+
+    private void PreviewVolume(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out var value))
+        {
+            _volumePercent = Math.Clamp(value, 0, 100);
+        }
+    }
+
+    private Task VolumeChangedAsync(ChangeEventArgs args)
+    {
+        PreviewVolume(args);
+        return PersistAsync(_draft with { Volume = _volumePercent / 100d });
+    }
+
+    private async Task PreviewSoundAsync()
+    {
+        await Effects.PlayAsync(SoundCue.Resolve, 0.9);
+    }
+
+    private Task ResetPreferencesAsync()
+    {
+        _volumePercent = 65;
+        return PersistAsync(new GameSettings
+        {
+            TutorialCompleted = _draft.TutorialCompleted
+        }, "Game defaults restored and saved.");
+    }
+
+    private async Task PersistAsync(GameSettings next, string savedMessage = "Saved on this device.")
+    {
+        _draft = next;
+        _isSaving = true;
+        _saveStatus = "Saving locally…";
+        StateHasChanged();
+
+        await Session.UpdateSettingsAsync(next);
+
+        _draft = Session.Settings;
+        _volumePercent = (int)Math.Round(_draft.Volume * 100, MidpointRounding.AwayFromZero);
+        _isSaving = false;
+        _saveStatus = Session.PersistenceWarning ?? savedMessage;
+    }
+
+    private static bool Checked(ChangeEventArgs args) => args.Value switch
+    {
+        bool value => value,
+        string value when bool.TryParse(value, out var parsed) => parsed,
+        _ => false
+    };
+}

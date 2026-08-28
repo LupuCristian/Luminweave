@@ -1,0 +1,18 @@
+.completion-panel { display: grid; gap: 1rem; text-align: center; }
+.completion-kicker { color: var(--jade-700); font-size: .64rem; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
+h2 { margin: 0; color: var(--mulberry-700); font-family: var(--font-display); font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1; }
+p { margin: 0; color: var(--ink-muted); font-size: .84rem; line-height: 1.65; }
+.completion-metrics { margin: .25rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.completion-metrics div { padding: .75rem .5rem; border: 1px solid var(--line-soft); border-radius: .8rem; background: rgb(255 255 255 / 30%); }
+dt { color: var(--ink-faint); font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+dd { margin: .15rem 0 0; color: var(--ink-strong); font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; }
+.completion-links { display: flex; justify-content: center; gap: 1rem; }
+.completion-links button, .completion-links ::deep a { padding: .35rem; color: var(--mulberry-600); border: 0; background: transparent; font-size: .75rem; font-weight: 800; text-decoration: none; }
+.share-message { color: var(--jade-700); font-weight: 750; }
+.reload-guidance { padding: .7rem .9rem; color: var(--amber-900); border: 1px solid rgb(183 125 53 / 28%); border-radius: .75rem; background: rgb(244 202 121 / 16%); }
+.request-outcome { margin: .2rem 0 .15rem; padding: .7rem; display: flex; align-items: center; gap: .6rem; border: 1px solid var(--line-soft); border-radius: .75rem; color: var(--ink-faint); background: rgb(100 67 80 / 5%); }
+.request-outcome > span { color: var(--mulberry-500); font-size: .65rem; }
+.request-outcome p { margin: 0; font-size: .62rem; line-height: 1.45; }
+.request-outcome strong { display: block; color: var(--ink); font-size: .66rem; }
+.request-outcome.is-observed { border-color: rgb(76 120 106 / 34%); color: var(--jade-700); background: rgb(126 164 141 / 10%); }
+.request-outcome.is-observed > span { color: var(--jade-600); }

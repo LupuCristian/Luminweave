@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Luminweave</title>
+    <meta name="description" content="Luminweave is a calm pattern game about preparing an almost-clear field and resolving it in one beautiful wave." />
+    <meta name="theme-color" content="#f4eadb" />
+    <meta name="color-scheme" content="light" />
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="Luminweave.Web.styles.css" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="loading-shell" role="status" aria-live="polite">
+            <div>
+                <svg class="loading-mark" viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M32 4 45.2 11.6v15.2L32 34.4l-13.2-7.6V11.6Z" fill="#e8bc65" />
+                    <path d="m17.8 28.5 13.2 7.6v15.3L17.8 59 4.6 51.4V36.1Z" fill="#4c786a" />
+                    <path d="m46.2 28.5 13.2 7.6v15.3L46.2 59 33 51.4V36.1Z" fill="#9d4b66" />
+                </svg>
+                <strong>Opening the archive</strong>
+                <span>Gathering the fragments…</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+
+</html>

@@ -1,0 +1,40 @@
+.archive-page { padding-block: clamp(3rem, 7vw, 6rem); }
+.archive-hero { display: flex; align-items: end; justify-content: space-between; gap: 2rem; }
+.archive-hero h1 { max-width: 11ch; margin: .55rem 0 .9rem; color: var(--ink-strong); font-family: var(--font-display); font-size: clamp(3rem, 6vw, 5.8rem); font-weight: 600; line-height: .92; letter-spacing: -.055em; }
+.archive-hero p:not(.eyebrow) { max-width: 35rem; margin: 0; color: var(--ink-muted); line-height: 1.7; }
+.archive-totals { display: flex; border: 1px solid var(--line-soft); border-radius: 1rem; background: var(--surface-raised); box-shadow: var(--shadow-soft); overflow: hidden; }
+.archive-totals div { min-width: 6.8rem; padding: .8rem; display: grid; border-left: 1px solid var(--line-soft); text-align: center; }
+.archive-totals div:first-child { border-left: 0; }
+.archive-totals strong { color: var(--ink-strong); font-family: var(--font-display); font-size: 1.55rem; }
+.archive-totals span { color: var(--ink-faint); font-size: .58rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.archive-loading { min-height: 30rem; display: grid; place-items: center; color: var(--ink-faint); }
+.empty-archive { min-height: 31rem; margin-top: 3rem; display: grid; align-content: center; justify-items: center; text-align: center; border: 1px dashed var(--line-medium); border-radius: var(--radius-xl); background: rgb(255 250 241 / 42%); }
+.empty-medallion { width: 7rem; aspect-ratio: 1; margin-bottom: 1.2rem; display: grid; place-items: center; border-radius: 50%; background: var(--surface-solid); box-shadow: var(--shadow-raised); }
+.empty-archive h2 { margin: .45rem 0 .6rem; color: var(--ink-strong); font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3.2rem); }
+.empty-archive > p:not(.eyebrow) { max-width: 34rem; margin: 0 1rem 1.5rem; color: var(--ink-muted); line-height: 1.7; }
+.heirloom-banner { margin-top: 3rem; padding: 1.1rem 1.3rem; display: grid; grid-template-columns: 5.5rem 1fr auto; align-items: center; gap: 1.2rem; color: var(--paper-100); border-radius: var(--radius-lg); background: radial-gradient(circle at 12% 0, rgb(228 173 105 / 20%), transparent 27%), var(--mulberry-800); box-shadow: var(--shadow-raised); }
+.heirloom-icon { width: 5.2rem; aspect-ratio: 100 / 116; }
+.guide-label { color: var(--amber-200); font-size: .6rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+.heirloom-banner h2 { margin: .2rem 0; font-family: var(--font-display); font-size: 1.55rem; }
+.heirloom-banner p { margin: 0; color: rgb(255 248 235 / 65%); font-size: .75rem; }
+.heirloom-banner ::deep .button { color: var(--mulberry-800); background: var(--amber-200); box-shadow: none; }
+.archive-reload-guidance { max-width: 14rem; color: var(--amber-200) !important; line-height: 1.45; text-align: right; }
+.specimen-grid { margin-top: 1.2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.specimen-card { min-width: 0; padding: 1rem; border: 1px solid var(--line-soft); border-radius: var(--radius-lg); background: linear-gradient(145deg, rgb(255 255 255 / 43%), transparent 52%), var(--surface-raised); box-shadow: var(--shadow-soft); }
+.specimen-copy { padding: .4rem .35rem .1rem; }
+.specimen-date { color: var(--ink-faint); font-size: .58rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.specimen-copy h2 { margin: .3rem 0 .7rem; color: var(--ink-strong); font-family: var(--font-display); font-size: 1.35rem; }
+.replay-fidelity { width: fit-content; margin: -.25rem 0 .75rem; padding: .22rem .42rem; display: block; border-radius: 999px; font-size: .625rem; font-weight: 850; letter-spacing: .055em; text-transform: uppercase; }
+.replay-fidelity.exact { color: var(--jade-700); background: rgb(57 111 91 / 10%); }
+.replay-fidelity.legacy { color: var(--coral-700); background: rgb(182 91 75 / 10%); }
+.replay-fidelity.pending { color: var(--mulberry-800); background: var(--amber-200); }
+.specimen-copy dl { margin: 0 0 .8rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; }
+.specimen-copy dl div { text-align: center; }
+.specimen-copy dt { color: var(--ink-faint); font-size: .5rem; text-transform: uppercase; }
+.specimen-copy dd { margin: .1rem 0 0; color: var(--ink-strong); font-family: var(--font-display); font-size: 1rem; font-weight: 700; }
+.specimen-copy button { width: 100%; padding: .55rem; color: var(--mulberry-600); border: 1px solid var(--line-soft); border-radius: .6rem; background: rgb(255 255 255 / 28%); font-size: .65rem; font-weight: 800; }
+.specimen-reload-guidance { margin: 0; padding: .55rem; color: var(--amber-900); border: 1px solid rgb(183 125 53 / 24%); border-radius: .6rem; background: rgb(244 202 121 / 14%); font-size: .65rem; font-weight: 800; line-height: 1.4; text-align: center; }
+.specimen-copy code { font-family: var(--font-mono); font-size: .6rem; }
+.legacy-note { margin: .55rem .1rem 0; color: var(--ink-faint); font-size: .6rem; line-height: 1.45; }
+@media (max-width: 900px) { .archive-hero { display: grid; } .archive-totals { width: fit-content; } .specimen-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .archive-page { padding-top: 2.5rem; } .archive-hero h1 { font-size: 3.2rem; } .archive-totals { width: 100%; } .archive-totals div { min-width: 0; flex: 1; padding-inline: .35rem; } .heirloom-banner { grid-template-columns: 4.5rem 1fr; } .heirloom-banner ::deep .button, .archive-reload-guidance { grid-column: 1 / -1; width: 100%; max-width: none; text-align: center; } .specimen-grid { grid-template-columns: 1fr; } }

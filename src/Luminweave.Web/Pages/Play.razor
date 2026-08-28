@@ -1,0 +1,484 @@
+@page "/play"
+@implements IDisposable
+@inject GameSession Session
+@inject IBrowserEffects Effects
+
+<PageTitle>Weave — Luminweave</PageTitle>
+
+@if (!Session.IsInitialized)
+{
+    <section class="play-loading page-width" aria-live="polite">
+        <BrandMark Size="56" />
+        <p>Preparing the observation plate…</p>
+    </section>
+}
+else if (Session.State is null)
+{
+    <section class="start-weave page-width" aria-labelledby="start-title">
+        <div class="start-copy">
+            <p class="eyebrow">The Archive Loom</p>
+            <h1 id="start-title">A field of fragments is waiting.</h1>
+            <p>
+                Twelve placements. No clock. Prepare almost-clear forms, then tip one seam into certainty.
+                Your finished contour will become the heirloom in the next weave.
+            </p>
+            <div class="start-actions">
+                @if (!Session.Settings.TutorialCompleted)
+                {
+                    <button class="button button-primary button-large" type="button" @onclick="StartTutorialAsync">
+                        Learn by weaving <span aria-hidden="true">→</span>
+                    </button>
+                    <button class="button button-quiet button-large" type="button" @onclick="StartRegularAsync">Skip the introduction</button>
+                }
+                else
+                {
+                    <button class="button button-primary button-large" type="button" @onclick="StartRegularAsync">
+                        Begin a new weave <span aria-hidden="true">→</span>
+                    </button>
+                    <button class="button button-quiet button-large" type="button" @onclick="StartTutorialAsync">Replay the introduction</button>
+                }
+            </div>
+            <p class="seed-note"><span aria-hidden="true">⌁</span> Each weave is deterministic. Active progress and finished replays stay on this device when local saving is available.</p>
+        </div>
+        <div class="start-medallion" aria-hidden="true"><HeroSpecimen /></div>
+    </section>
+}
+else
+{
+    var state = Session.State;
+    <div class="play-page @(Session.Settings.HighContrast ? "is-high-contrast" : string.Empty)" tabindex="-1">
+        <header class="run-header page-wide">
+            <div>
+                <p class="eyebrow">@(Session.IsTutorial ? "Guided first plate" : "Open observation")</p>
+                <h1>@(state.IsComplete ? "Specimen resolved" : "Prepare the almost")</h1>
+            </div>
+            <div class="run-facts" aria-label="Expedition status">
+                <div><span>Placement</span><strong>@state.Turn <small>/ @GameRules.MaxTurns</small></strong></div>
+                <div><span>Resolved</span><strong>@state.Metrics.ResolvedCount</strong></div>
+                <div><span>Largest form</span><strong>@state.Metrics.LargestSpecimen</strong></div>
+            </div>
+        </header>
+
+        <div class="turn-track page-wide"
+             role="progressbar"
+             aria-label="Expedition placements"
+             aria-valuemin="0"
+             aria-valuemax="@GameRules.MaxTurns"
+             aria-valuenow="@Math.Clamp(state.Turn, 0, GameRules.MaxTurns)"
+             aria-valuetext="@($"{Math.Clamp(state.Turn, 0, GameRules.MaxTurns)} of {GameRules.MaxTurns} placements complete")">
+            @for (var turn = 1; turn <= GameRules.MaxTurns; turn++)
+            {
+                <span class="@(turn <= state.Turn ? "is-complete" : turn == state.Turn + 1 ? "is-current" : string.Empty)" aria-hidden="true"></span>
+            }
+        </div>
+
+        <div class="play-layout page-wide">
+            <aside class="fragment-panel panel-card" aria-label="@(state.IsComplete ? "Completed specimen summary" : "Current fragment controls")">
+                @if (state.IsComplete)
+                {
+                    @if (Session.JustArchived is { } specimen)
+                    {
+                        <CompletionPanel Specimen="specimen"
+                                         State="state"
+                                         ShareMessage="@_shareMessage"
+                                         RequiresSaveRetry="Session.HasUnpersistedCompletion"
+                                         StorageReadBlocked="Session.HasStorageReadFailure"
+                                         OnShare="ShareAsync"
+                                         OnNewWeave="StartRegularAsync" />
+                    }
+                    else
+                    {
+                        <div class="completion-saving" role="status" aria-live="assertive">
+                            <BrandMark Size="50" />
+                            <span class="guide-kicker">Completing the record</span>
+                            <h2>Preserving your specimen…</h2>
+                            <p>The Archive Loom is keeping its contour and exact starting state together.</p>
+                        </div>
+                    }
+                }
+                else if (state.CurrentFragment is not null)
+                {
+                    <div class="fragment-heading">
+                        <div>
+                            <span class="guide-kicker">In hand</span>
+                            <h2>Current fragment</h2>
+                        </div>
+                        <span class="rotation-readout">@((state.CurrentRotation * 60).ToString())°</span>
+                    </div>
+
+                    <div class="current-fragment">
+                        <FragmentVisual Fragment="state.CurrentFragment"
+                                        Rotation="state.CurrentRotation"
+                                        AccessibleLabel="@CurrentFragmentLabel(state)" />
+                    </div>
+
+                    <div class="rotate-controls" aria-label="Rotate current fragment">
+                        <button type="button" aria-label="Rotate counter-clockwise" title="Rotate counter-clockwise (Q)" disabled="@Session.IsBusy" @onclick="() => Session.RotateAsync(-1)">↶</button>
+                        <span>Turn the fragment</span>
+                        <button type="button" aria-label="Rotate clockwise" title="Rotate clockwise (E)" disabled="@Session.IsBusy" @onclick="() => Session.RotateAsync(1)">↷</button>
+                    </div>
+
+                    <div class="preview-insight @PreviewClass(Session.Preview)">
+                        @if (Session.Preview is { IsLegal: true } preview)
+                        {
+                            <span class="guide-kicker">Placement preview</span>
+                            <h3>@PreviewTitle(preview)</h3>
+                            <p>@PreviewCopy(preview)</p>
+                            <div class="thread-counts">
+                                <span><strong>@preview.MatchedSeams.Length</strong> agreements</span>
+                                <span><strong>@preview.ProjectedSupport</strong> support</span>
+                            </div>
+                            <button class="button button-primary confirm-place" type="button" disabled="@Session.IsBusy" @onclick="ConfirmPreviewAsync">
+                                @if (preview.Resolution.NewlyResolvedCount > 0)
+                                {
+                                    <span>Resolve @preview.Resolution.NewlyResolvedCount fragments</span>
+                                }
+                                else
+                                {
+                                    <span>Place this fragment</span>
+                                }
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="guide-kicker">Look ahead</span>
+                            <h3>Point to an open place.</h3>
+                            <p>The plate will outline every fragment that would become clear before you commit.</p>
+                        }
+                    </div>
+
+                    <div class="forecast-row">
+                        <div>
+                            <span class="guide-kicker">Next</span>
+                            <p>The forecast stays visible.</p>
+                        </div>
+                        @if (state.ForecastFragment is not null)
+                        {
+                            <div class="forecast-fragment">
+                                <FragmentVisual Fragment="state.ForecastFragment"
+                                                AccessibleLabel="@ForecastFragmentLabel(state.ForecastFragment)" />
+                            </div>
+                        }
+                    </div>
+
+                    <div class="run-actions">
+                        <button class="text-action" type="button" disabled="@(!state.CanUndo || Session.IsBusy)" @onclick="UndoAsync">↶ Undo placement</button>
+                        <button class="text-action" type="button" disabled="@Session.IsBusy" @onclick="AbandonAsync">Start over</button>
+                    </div>
+                }
+            </aside>
+
+            <section class="board-column" aria-labelledby="plate-title">
+                <h2 id="plate-title" class="visually-hidden">Observation plate</h2>
+                <p id="board-fragment-context" class="visually-hidden" aria-live="polite" aria-atomic="true">@BoardContext(state)</p>
+                <WeaveBoard State="state"
+                            Preview="Session.Preview"
+                            IsBusy="Session.IsBusy"
+                            ContextDescriptionId="board-fragment-context"
+                            OnHover="PreviewAt"
+                            OnCellActivated="ActivateCellAsync"
+                            OnKeyDown="HandleBoardKeyDownAsync" />
+                <div class="live-message" aria-live="polite" aria-atomic="true">@LiveMessage(state)</div>
+            </section>
+
+            <aside class="observation-panel panel-card" aria-label="Observation request and help">
+                @if (Session.IsTutorial && state.Metrics.ResolvedCount == 0 && !state.IsComplete)
+                {
+                    <div class="guide-note">
+                        <span class="guide-kicker">Keeper's note · @(Math.Min(state.Turn + 1, 5)) / 5</span>
+                        <h2>@TutorialTitle(state)</h2>
+                        <p>@TutorialCopy(state)</p>
+                    </div>
+                }
+                else
+                {
+                    var request = ObservationRequests.For(state);
+                    <div class="request-card">
+                        <span class="guide-kicker">Observation request</span>
+                        <h2>@request.Title</h2>
+                        <p>@request.Description</p>
+                        <div class="request-progress"
+                             role="progressbar"
+                             aria-label="@($"{request.Title}: {request.MeasureLabel}")"
+                             aria-valuemin="0"
+                             aria-valuemax="@request.Target"
+                             aria-valuenow="@Math.Clamp(request.Current, 0, request.Target)"
+                             aria-valuetext="@RequestProgressText(request)">
+                            <span style="width:@request.ProgressPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                        </div>
+                        <strong>@(request.IsComplete ? "Observed · " : string.Empty)@request.ProgressText @request.MeasureLabel</strong>
+                    </div>
+                }
+
+                <div class="legend" aria-label="Glyph legend">
+                    <h3>Seam language</h3>
+                    <div><span class="legend-glyph petal" aria-hidden="true">◇</span><span><strong>Petal</strong> · coral leaf</span></div>
+                    <div><span class="legend-glyph wave" aria-hidden="true">≋</span><span><strong>Wave</strong> · jade ripple</span></div>
+                    <div><span class="legend-glyph spark" aria-hidden="true">✦</span><span><strong>Spark</strong> · amber star</span></div>
+                </div>
+
+                @if (!state.IsComplete)
+                {
+                    <div class="keyboard-note">
+                        <span>On plate</span>
+                        <span>Rotate</span><kbd>Q</kbd><kbd>E</kbd>
+                        <span>Undo</span><kbd>U</kbd>
+                    </div>
+                }
+            </aside>
+        </div>
+
+        <footer class="seed-footer page-wide">
+            <span>Rules @state.RulesVersion · Generator @state.RandomAlgorithmVersion</span>
+            <span>Seed <code>@state.Seed.ToString("X16")</code></span>
+        </footer>
+
+        <ConfirmationDialog IsOpen="_confirmAbandon"
+                            Eyebrow="Leave this plate?"
+                            Title="Your current weave will be cleared."
+                            Description="@AbandonDescription(state)"
+                            SafeActionLabel="Keep weaving"
+                            ConfirmActionLabel="Clear this weave"
+                            OnCancel="CancelAbandon"
+                            OnConfirm="ConfirmAbandonAsync" />
+    </div>
+}
+
+@code {
+    private string? _shareMessage;
+    private string? _sharedSpecimenId;
+    private bool _confirmAbandon;
+    private HexCoord? _armedCoordinate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        await Session.InitializeAsync();
+    }
+
+    private Task StartTutorialAsync() => Session.StartAsync(tutorial: true);
+
+    private Task StartRegularAsync() => Session.StartAsync();
+
+    private void PreviewAt(HexCoord coordinate)
+    {
+        if (!Session.IsBusy && Session.State?.Board.ContainsKey(coordinate) == false)
+        {
+            if (Session.Preview?.Coordinate != coordinate)
+            {
+                _armedCoordinate = null;
+            }
+
+            Session.PreviewAt(coordinate);
+        }
+    }
+
+    private async Task ActivateCellAsync(HexCoord coordinate)
+    {
+        if (Session.IsBusy || Session.State?.Board.ContainsKey(coordinate) != false)
+        {
+            return;
+        }
+
+        if (_armedCoordinate == coordinate && Session.Preview?.Coordinate == coordinate)
+        {
+            await Session.PlaceAsync(coordinate);
+            _armedCoordinate = null;
+        }
+        else
+        {
+            Session.PreviewAt(coordinate);
+            _armedCoordinate = coordinate;
+        }
+    }
+
+    private async Task ConfirmPreviewAsync()
+    {
+        if (Session.Preview is { IsLegal: true } preview)
+        {
+            await Session.PlaceAsync(preview.Coordinate);
+            _armedCoordinate = null;
+        }
+    }
+
+    private async Task UndoAsync()
+    {
+        _armedCoordinate = null;
+        await Session.UndoAsync();
+    }
+
+    private Task AbandonAsync()
+    {
+        if (Session.IsBusy)
+        {
+            return Task.CompletedTask;
+        }
+
+        _confirmAbandon = true;
+        return Task.CompletedTask;
+    }
+
+    private void CancelAbandon() => _confirmAbandon = false;
+
+    private async Task ConfirmAbandonAsync()
+    {
+        _confirmAbandon = false;
+        await Session.ClearCurrentAsync();
+    }
+
+    private async Task ShareAsync()
+    {
+        if (Session.JustArchived is not { } specimen)
+        {
+            return;
+        }
+
+        var outcome = await Effects.ShareAsync(new ShareContent(
+            $"{specimen.Name} · Luminweave",
+            $"I resolved {specimen.ResolvedCount} fragments into {specimen.Name} in Luminweave. Seed {specimen.Seed:X16}."));
+        _shareMessage = outcome switch
+        {
+            ShareOutcome.Shared => "Shared.",
+            ShareOutcome.Copied => "Summary copied.",
+            ShareOutcome.Cancelled => null,
+            _ => "Sharing is unavailable in this browser."
+        };
+        _sharedSpecimenId = specimen.Id;
+        StateHasChanged();
+    }
+
+    private async Task HandleBoardKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (_confirmAbandon || Session.IsBusy || Session.State?.IsComplete != false)
+        {
+            return;
+        }
+
+        switch (args.Key.ToLowerInvariant())
+        {
+            case "q": await Session.RotateAsync(-1); break;
+            case "e":
+            case "r": await Session.RotateAsync(1); break;
+            case "u": await UndoAsync(); break;
+            case "escape":
+                _armedCoordinate = null;
+                Session.PreviewAt(null);
+                break;
+        }
+    }
+
+    private static string AbandonDescription(GameState state) =>
+        $"The {state.Turn} placed {(state.Turn == 1 ? "fragment" : "fragments")} on this unfinished plate cannot be recovered. Your archived specimens stay safe.";
+
+    private static string RequestProgressText(ObservationRequest request) => request.IsComplete
+        ? $"Target met. Current {request.MeasureLabel}: {request.Current}; target: {request.Target}."
+        : $"Current {request.MeasureLabel}: {request.Current} of {request.Target}.";
+
+    private static string BoardContext(GameState state)
+    {
+        if (state.IsComplete || state.CurrentFragment is null)
+        {
+            return "The expedition is complete. Board positions are read only.";
+        }
+
+        return $"{CurrentFragmentLabel(state)} Board shortcuts work while a board position has focus: Q rotates counter-clockwise, E rotates clockwise, U undoes, and Escape clears the preview.";
+    }
+
+    private static string CurrentFragmentLabel(GameState state) =>
+        FragmentVisual.Describe(state.CurrentFragment!, state.CurrentRotation, "Current fragment");
+
+    private static string ForecastFragmentLabel(Fragment fragment) =>
+        FragmentVisual.Describe(fragment, subject: "Forecast fragment");
+
+    private static string PreviewClass(PlacementPreview? preview) =>
+        preview?.Resolution.NewlyResolvedCount > 0 ? "will-awaken" : string.Empty;
+
+    private static string PreviewTitle(PlacementPreview preview) => preview.Resolution.NewlyResolvedCount switch
+    {
+        > 1 => "A whole form will resolve.",
+        1 => "One fragment will resolve.",
+        _ when preview.ProjectedSupport == 2 => "This becomes almost clear.",
+        _ when preview.MatchedSeams.Length == 1 => "One seam agrees.",
+        _ => "A quiet placement."
+    };
+
+    private static string PreviewCopy(PlacementPreview preview) => preview.Resolution.NewlyResolvedCount switch
+    {
+        > 1 => $"One certain seed carries recognition through {preview.Resolution.Waves.Length} ordered waves.",
+        1 => "This fragment reaches certainty, but no almost-clear neighbors join it yet.",
+        _ when preview.ProjectedSupport == 2 => "One more matching seam later can let certainty travel through here.",
+        _ => "Mismatches are allowed. You can prepare this edge for a later turn."
+    };
+
+    private static string TutorialTitle(GameState state) => state.Metrics.ResolvedCount > 0
+        ? "You made certainty travel."
+        : state.Turn switch
+        {
+            0 => "Turn before placing.",
+            1 => "Agreement leaves a stitch.",
+            2 => "Two stitches mean almost clear.",
+            3 => "Look for the full contour.",
+            _ => "Prepare, then tip."
+        };
+
+    private static string TutorialCopy(GameState state) => state.Metrics.ResolvedCount > 0
+        ? "Resolved fragments remain in your specimen. Keep shaping its contour until placement twelve."
+        : state.Turn switch
+        {
+            0 => "Use the round arrows, or focus a plate position and press Q or E. Point to an open place to see which seams agree.",
+            1 => "Equal shape glyphs across a seam support both fragments. Different glyphs may still touch.",
+            2 => "Fragments with two agreements wait in the pattern. They are ready to follow a strong seed.",
+            3 => "A fragment with three agreements becomes certain. The amber outline shows exactly what follows.",
+            _ => "Build connected two-stitch fragments around a place that can gain three agreements."
+        };
+
+    private string LiveMessage(GameState state)
+    {
+        if (state.IsComplete)
+        {
+            if (Session.HasStorageReadFailure)
+            {
+                return $"Expedition complete. {state.Metrics.ResolvedCount} fragments resolved. This contour exists only in this tab because unreadable local data was left untouched.";
+            }
+
+            if (Session.HasUnpersistedCompletion)
+            {
+                return $"Expedition complete. {state.Metrics.ResolvedCount} fragments resolved. The finished contour is waiting in this tab; the saved weave remains at the previous placement until local saving succeeds.";
+            }
+
+            return $"Expedition complete. {state.Metrics.ResolvedCount} fragments resolved. The specimen has been installed in the Archive Loom.";
+        }
+
+        if (state.Turn == 0)
+        {
+            return "The plate is ready. Choose an open position to preview your first placement.";
+        }
+
+        if (state.LastResolution.IsEmpty)
+        {
+            return $"Placement {state.Turn} complete. {state.Metrics.ResolvedCount} fragments resolved.";
+        }
+
+        var count = state.LastResolution.Sum(wave => wave.Coordinates.Length);
+        return $"Recognition travelled through {state.LastResolution.Length} waves and resolved {count} fragments.";
+    }
+
+    private void OnSessionChanged()
+    {
+        if (_sharedSpecimenId is not null &&
+            !string.Equals(_sharedSpecimenId, Session.JustArchived?.Id, StringComparison.Ordinal))
+        {
+            _shareMessage = null;
+            _sharedSpecimenId = null;
+        }
+
+        if (Session.Preview is null)
+        {
+            _armedCoordinate = null;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

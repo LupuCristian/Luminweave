@@ -1,0 +1,62 @@
+.fragment-visual { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 5px 5px rgb(65 39 49 / 14%)); }
+.fragment-shadow { fill: rgb(63 40 49 / 17%); transform: translateY(2px); }
+.fragment-face { fill: #eadfce; stroke: #664a55; stroke-width: 1.4; transition: fill var(--speed-medium), filter var(--speed-medium), opacity var(--speed-medium); }
+.fragment-inset { fill: none; stroke: rgb(79 54 64 / 58%); stroke-width: 1; }
+.tone-petal .fragment-face { fill: #d9a39b; }
+.tone-wave .fragment-face { fill: #9ab3a5; }
+.tone-spark .fragment-face { fill: #dfbd78; }
+.is-archive .fragment-face { fill: #6b4256; stroke: #412533; stroke-width: 2; }
+.is-resolved .fragment-face { filter: saturate(1.14) brightness(1.08); stroke: #5f4550; stroke-width: 2.2; }
+.is-resolved .fragment-inset { stroke: #5f4550; stroke-width: 1.8; stroke-dasharray: 3 2; }
+.is-resolved .fragment-heart { stroke-width: 2; }
+.is-archive.is-resolved .fragment-face,
+.is-archive.is-resolved .fragment-inset { stroke: #fff1c9; }
+.is-resolved { filter: drop-shadow(0 5px 7px rgb(95 53 68 / 20%)) drop-shadow(0 0 8px rgb(232 190 111 / 25%)); }
+.is-preview { opacity: .92; filter: drop-shadow(0 0 9px rgb(126 76 94 / 28%)); }
+.is-preview .fragment-face { stroke-dasharray: 4 3; stroke-width: 2; }
+.seam-thread { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: .92; }
+.seam-mark { color: #fffaf0; }
+.glyph-petal { color: #5e2038; }
+.glyph-wave { color: #114941; }
+.glyph-spark { color: #603500; }
+.is-archive .seam-mark { color: #f8dfaa; }
+.glyph-shape { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.glyph-shape.glyph-petal, .glyph-shape.glyph-spark { fill: color-mix(in srgb, currentColor 72%, #fff); }
+.glyph-shape.glyph-wave { fill: none; }
+.fragment-heart { fill: rgb(255 250 238 / 48%); stroke: rgb(67 43 54 / 24%); stroke-width: 1; }
+.is-archive .fragment-heart { fill: #f0c875; stroke: rgb(255 249 234 / 45%); }
+.center-stitch, .archive-mark { fill: none; stroke: rgb(79 49 62 / 50%); stroke-width: 1.6; stroke-linecap: round; }
+.archive-mark { stroke: #684052; stroke-width: 2; }
+.support-pip { fill: #49323d; stroke: #fffaf1; stroke-width: 1.15; transform: scale(1.22); transform-box: fill-box; transform-origin: center; }
+.is-archive .support-pip { fill: #fff1c9; stroke: #30232b; }
+
+@media (prefers-contrast: more) {
+    .fragment-face { stroke: #30232b; stroke-width: 2.4; }
+    .fragment-inset { stroke: #483a42; stroke-width: 1.5; }
+    .support-pip { stroke-width: 1.5; transform: scale(1.35); }
+}
+
+@media (forced-colors: active) {
+    .fragment-visual { filter: none; }
+    .fragment-shadow { display: none; }
+    .fragment-face,
+    .tone-petal .fragment-face,
+    .tone-wave .fragment-face,
+    .tone-spark .fragment-face,
+    .is-archive .fragment-face { fill: Canvas; stroke: CanvasText; stroke-width: 2; }
+    .fragment-inset,
+    .center-stitch,
+    .archive-mark { stroke: CanvasText; }
+    .seam-mark,
+    .glyph-petal,
+    .glyph-wave,
+    .glyph-spark,
+    .is-archive .seam-mark { color: CanvasText; }
+    .glyph-shape.glyph-petal,
+    .glyph-shape.glyph-spark { fill: Canvas; }
+    .fragment-heart { fill: Canvas; stroke: CanvasText; }
+    .support-pip,
+    .is-archive .support-pip { fill: CanvasText; stroke: Canvas; }
+    .is-resolved .fragment-face { stroke: Highlight; stroke-width: 3; }
+    .is-resolved .fragment-inset { stroke: CanvasText; stroke-dasharray: 3 2; }
+}

@@ -1,0 +1,335 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="board-wrap">
+    <div class="observation-plate"
+         @ref="_boardReference"
+         role="group"
+         aria-label="Nineteen-position observation plate"
+         aria-describedby="@BoardDescriptionIds"
+         @onkeydown="args => OnKeyDown.InvokeAsync(args)">
+        <div class="plate-ring" aria-hidden="true"></div>
+        @for (var index = 0; index < HexBoard.Coordinates.Length; index++)
+        {
+            var cellIndex = index;
+            var coordinate = HexBoard.Coordinates[cellIndex];
+            var occupied = State.Board.TryGetValue(coordinate, out var placed);
+            var isTarget = Preview?.Coordinate == coordinate && Preview.IsLegal;
+            var willResolve = Preview?.ProjectedResolveSet.Contains(coordinate) == true;
+            var waveDepth = LastWaveDepth(coordinate);
+            var support = occupied ? GameAnalysis.Support(State.Board, coordinate) : 0;
+            var style = CellStyle(coordinate, waveDepth);
+
+            <button type="button"
+                    class="hex-cell @CellClass(occupied, placed, isTarget, willResolve, waveDepth)"
+                    style="@style"
+                    data-q="@coordinate.Q"
+                    data-r="@coordinate.R"
+                    tabindex="@(coordinate == _rovingCoordinate ? 0 : -1)"
+                    aria-disabled="@(occupied || State.IsComplete || IsBusy ? "true" : "false")"
+                    aria-label="@CellLabel(coordinate, occupied, placed, support, isTarget, willResolve)"
+                    aria-pressed="@(!occupied && !State.IsComplete ? (isTarget ? "true" : "false") : null)"
+                    @ref="_cellReferences[cellIndex]"
+                    @onmouseenter="() => OnHover.InvokeAsync(coordinate)"
+                    @onfocus="() => HandleCellFocusAsync(coordinate)"
+                    @onkeydown="args => HandleCellKeyDownAsync(args, coordinate)"
+                    @onclick="() => HandleCellActivationAsync(coordinate)">
+                @if (occupied && placed is not null)
+                {
+                    <FragmentVisual Fragment="placed.Fragment"
+                                    Rotation="placed.NormalizedRotation"
+                                    Support="support"
+                                    IsResolved="placed.IsResolved" />
+                }
+                else if (isTarget && State.CurrentFragment is not null)
+                {
+                    <FragmentVisual Fragment="State.CurrentFragment"
+                                    Rotation="Preview!.Rotation"
+                                    Support="Preview.ProjectedSupport"
+                                    IsPreview="true" />
+                }
+                else
+                {
+                    <svg class="empty-fragment" viewBox="0 0 100 116" aria-hidden="true">
+                        <polygon points="50,4 94,29 94,87 50,112 6,87 6,29" />
+                        <circle cx="50" cy="58" r="2" />
+                    </svg>
+                }
+
+                @if (willResolve)
+                {
+                    <span class="resolve-halo" aria-hidden="true"></span>
+                }
+            </button>
+        }
+    </div>
+    <p id="board-help" class="board-help">
+        @if (State.IsComplete)
+        {
+            <span>The finished plate is read only. Its named contour is preserved in your Archive Loom.</span>
+        }
+        else
+        {
+            <span>Tap or select once to preview, then again to place. Keyboard: use arrow keys to move between positions.</span>
+        }
+    </p>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required GameState State { get; set; }
+
+    [Parameter]
+    public PlacementPreview? Preview { get; set; }
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<HexCoord> OnHover { get; set; }
+
+    [Parameter]
+    public EventCallback<HexCoord> OnCellActivated { get; set; }
+
+    [Parameter]
+    public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
+
+    [Parameter]
+    public string? ContextDescriptionId { get; set; }
+
+    private readonly ElementReference[] _cellReferences = new ElementReference[HexBoard.CellCount];
+    private ElementReference _boardReference;
+    private IJSObjectReference? _keyboardModule;
+    private HexCoord _rovingCoordinate = HexBoard.Center;
+    private ulong? _boardSeed;
+    private bool _focusRequested;
+
+    private string BoardDescriptionIds => string.IsNullOrWhiteSpace(ContextDescriptionId)
+        ? "board-help"
+        : $"{ContextDescriptionId} board-help";
+
+    protected override void OnParametersSet()
+    {
+        if (_boardSeed == State.Seed)
+        {
+            return;
+        }
+
+        _boardSeed = State.Seed;
+        _rovingCoordinate = InitialCoordinate(State);
+        _focusRequested = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_keyboardModule is null)
+        {
+            _keyboardModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/luminweave.js");
+            await _keyboardModule.InvokeVoidAsync("installBoardKeyboardGuard", _boardReference);
+        }
+
+        if (!_focusRequested)
+        {
+            return;
+        }
+
+        _focusRequested = false;
+        await FocusAsync(_rovingCoordinate);
+    }
+
+    private async Task HandleCellFocusAsync(HexCoord coordinate)
+    {
+        _rovingCoordinate = coordinate;
+        if (!IsBusy)
+        {
+            await OnHover.InvokeAsync(coordinate);
+        }
+    }
+
+    private async Task HandleCellActivationAsync(HexCoord coordinate)
+    {
+        _rovingCoordinate = coordinate;
+        if (!IsBusy)
+        {
+            await OnCellActivated.InvokeAsync(coordinate);
+        }
+    }
+
+    private async Task HandleCellKeyDownAsync(KeyboardEventArgs args, HexCoord coordinate)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var target = ArrowTarget(coordinate, args.Key);
+        if (target is null)
+        {
+            return;
+        }
+
+        _rovingCoordinate = target.Value;
+        await FocusAsync(target.Value);
+    }
+
+    private async ValueTask FocusAsync(HexCoord coordinate)
+    {
+        var index = HexBoard.Coordinates.IndexOf(coordinate);
+        if (index >= 0)
+        {
+            await _cellReferences[index].FocusAsync();
+        }
+    }
+
+    private static HexCoord InitialCoordinate(GameState state)
+    {
+        var legalCoordinates = GameEngine.LegalCoordinates(state);
+        return legalCoordinates.IsEmpty
+            ? HexBoard.Center
+            : legalCoordinates
+                .OrderBy(coordinate => coordinate.DistanceTo(HexBoard.Center))
+                .ThenBy(coordinate => coordinate)
+                .First();
+    }
+
+    private static HexCoord? ArrowTarget(HexCoord coordinate, string key)
+    {
+        var directions = key switch
+        {
+            "ArrowLeft" => new[] { HexDirection.West, HexDirection.SouthWest },
+            "ArrowRight" => new[] { HexDirection.East, HexDirection.NorthEast },
+            "ArrowUp" => new[] { HexDirection.NorthWest, HexDirection.West, HexDirection.NorthEast },
+            "ArrowDown" => new[] { HexDirection.SouthEast, HexDirection.East, HexDirection.SouthWest },
+            _ => []
+        };
+
+        foreach (var direction in directions)
+        {
+            var candidate = coordinate.Neighbor(direction);
+            if (HexBoard.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static string CellStyle(HexCoord coordinate, int? waveDepth)
+    {
+        var (left, top) = BoardProjection.Center(coordinate);
+        var delay = waveDepth is null ? 0 : waveDepth.Value * 110;
+        return FormattableString.Invariant($"left:{left:F2}%;top:{top:F2}%;--wave-delay:{delay}ms");
+    }
+
+    private int? LastWaveDepth(HexCoord coordinate)
+    {
+        foreach (var wave in State.LastResolution)
+        {
+            if (wave.Coordinates.Contains(coordinate))
+            {
+                return wave.Depth;
+            }
+        }
+
+        return null;
+    }
+
+    private static string CellClass(
+        bool occupied,
+        PlacedFragment? placed,
+        bool isTarget,
+        bool willResolve,
+        int? waveDepth)
+    {
+        var classes = new List<string>
+        {
+            occupied ? "is-occupied" : "is-empty"
+        };
+        if (placed?.IsResolved == true) classes.Add("is-resolved");
+        if (isTarget) classes.Add("is-target");
+        if (willResolve) classes.Add("will-resolve");
+        if (waveDepth is not null) classes.Add("just-resolved");
+        return string.Join(' ', classes);
+    }
+
+    private string CellLabel(
+        HexCoord coordinate,
+        bool occupied,
+        PlacedFragment? placed,
+        int support,
+        bool isTarget,
+        bool willResolve)
+    {
+        var position = PositionName(coordinate);
+        if (!occupied || placed is null)
+        {
+            if (isTarget && Preview is { IsLegal: true } preview && State.CurrentFragment is { } current)
+            {
+                var agreements = AgreementDescription(preview);
+                var resolution = preview.Resolution.NewlyResolvedCount switch
+                {
+                    0 => "No fragments would resolve.",
+                    1 => "One fragment would resolve.",
+                    var count => $"{count} fragments would resolve."
+                };
+                return $"Selected open {position}. " +
+                       $"{FragmentVisual.Describe(current, preview.Rotation, "Preview fragment")} " +
+                       $"{agreements} Projected support {preview.ProjectedSupport}. {resolution} " +
+                       "Select again to place.";
+            }
+
+            return $"Open {position}. Select to preview.";
+        }
+
+        var kind = placed.Fragment.Kind == FragmentKind.Archive ? "archive heirloom" : "fragment";
+        var status = placed.IsResolved ? "resolved" : support switch
+        {
+            >= 3 => "certain",
+            2 => "almost clear",
+            1 => "one agreement",
+            _ => "unconnected"
+        };
+        var projectedStatus = willResolve ? " It would resolve with the selected placement." : string.Empty;
+        return $"{kind} at {position}; {status}; {support} matching seams. " +
+               $"{FragmentVisual.DescribeEdges(placed.Fragment, placed.NormalizedRotation)}{projectedStatus}";
+    }
+
+    private static string PositionName(HexCoord coordinate)
+    {
+        var position = HexBoard.Coordinates.IndexOf(coordinate) + 1;
+        return $"position {position} of {HexBoard.CellCount}, coordinates {coordinate.Q}, {coordinate.R}";
+    }
+
+    private static string AgreementDescription(PlacementPreview preview)
+    {
+        if (preview.MatchedSeams.IsEmpty)
+        {
+            return "No seams agree.";
+        }
+
+        var directions = string.Join(", ", preview.MatchedSeams.Select(seam => FragmentVisual.DirectionName(seam.Direction)));
+        return preview.MatchedSeams.Length == 1
+            ? $"One seam agrees at {directions}."
+            : $"{preview.MatchedSeams.Length} seams agree at {directions}.";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keyboardModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _keyboardModule.InvokeVoidAsync("removeBoardKeyboardGuard", _boardReference);
+            await _keyboardModule.DisposeAsync();
+        }
+        catch (Exception exception) when (
+            exception is JSDisconnectedException or TaskCanceledException or JSException)
+        {
+            // Navigation or runtime teardown can make the element/module unavailable first.
+        }
+    }
+}

@@ -1,0 +1,221 @@
+@page "/guide"
+
+<PageTitle>How the weave works — Luminweave</PageTitle>
+
+<article class="guide-page">
+    <header class="guide-hero page-width" aria-labelledby="guide-title">
+        <div class="guide-intro">
+            <p class="eyebrow"><span aria-hidden="true">◆</span> The one-minute rule</p>
+            <h1 id="guide-title">Prepare the almost.<br /><em>Then make it certain.</em></h1>
+            <p class="guide-lede">
+                Matching glyphs give neighboring fragments support. Build a connected field that is
+                almost clear, then let one decisive placement carry recognition through it.
+            </p>
+            <p class="rule-statement">
+                <span aria-hidden="true">“</span>
+                When a fragment reaches <strong>three matching seams</strong>, every connected fragment
+                with at least <strong>two matching seams</strong> resolves with it.
+            </p>
+            <div class="guide-actions">
+                <NavLink class="button button-primary button-large" href="play">
+                    Learn by weaving <span aria-hidden="true">→</span>
+                </NavLink>
+                <a class="button button-quiet button-large" href="#controls">View the controls</a>
+            </div>
+        </div>
+
+        <figure class="rule-plate">
+            <svg viewBox="0 0 560 390" role="img" aria-labelledby="plate-title plate-description">
+                <title id="plate-title">A strong seed resolving an almost-clear field</title>
+                <desc id="plate-description">
+                    An amber center fragment has three matching seams. Recognition travels through
+                    four connected green fragments with two matching seams, while a one-support
+                    fragment outside the field remains unresolved.
+                </desc>
+
+                <circle class="plate-orbit outer" cx="280" cy="195" r="174" />
+                <circle class="plate-orbit inner" cx="280" cy="195" r="137" />
+                <path class="resolve-route" d="M157 195H239M321 195H403M260 160 218 87M300 160 342 87" />
+
+                <g class="diagram-fragment almost" transform="translate(116 148)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <text x="41" y="51">2</text>
+                    <circle cx="31" cy="65" r="3" /><circle cx="51" cy="65" r="3" />
+                </g>
+                <g class="diagram-fragment almost" transform="translate(198 6)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <text x="41" y="51">2</text>
+                    <circle cx="31" cy="65" r="3" /><circle cx="51" cy="65" r="3" />
+                </g>
+                <g class="diagram-fragment seed" transform="translate(239 148)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <path class="seed-glint" d="M41 27 45 42 60 47 45 52 41 67 37 52 22 47 37 42Z" />
+                    <text x="41" y="87">3 seams</text>
+                </g>
+                <g class="diagram-fragment almost" transform="translate(321 6)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <text x="41" y="51">2</text>
+                    <circle cx="31" cy="65" r="3" /><circle cx="51" cy="65" r="3" />
+                </g>
+                <g class="diagram-fragment almost" transform="translate(362 148)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <text x="41" y="51">2</text>
+                    <circle cx="31" cy="65" r="3" /><circle cx="51" cy="65" r="3" />
+                </g>
+                <g class="diagram-fragment quiet" transform="translate(403 290)">
+                    <polygon points="41,0 82,24 82,70 41,94 0,70 0,24" />
+                    <text x="41" y="51">1</text>
+                </g>
+                <path class="stopped-route" d="M403 242 424 290" />
+                <text class="stopped-label" x="363" y="279">wave stops</text>
+            </svg>
+            <figcaption>
+                Certainty begins at three. It travels only along matching seams, and only through
+                fragments already supported by two or more agreements.
+            </figcaption>
+        </figure>
+    </header>
+
+    <section class="lesson-section page-width" aria-labelledby="lesson-title">
+        <div class="section-copy">
+            <p class="eyebrow">Read the plate</p>
+            <h2 id="lesson-title">Three ideas are the whole game.</h2>
+            <p>Every projected wave is shown before you commit, so the surprise is in what you build—not in hidden rules.</p>
+        </div>
+
+        <ol class="lesson-grid">
+            <li>
+                <div class="lesson-diagram">
+                    <svg viewBox="0 0 260 150" role="img" aria-labelledby="agreement-title agreement-description">
+                        <title id="agreement-title">Two equal glyphs agreeing across a seam</title>
+                        <desc id="agreement-description">Two touching ceramic fragments show the same petal glyph at their shared edge, creating one matching seam.</desc>
+                        <g class="mini-fragment coral" transform="translate(32 27)">
+                            <polygon points="42,0 84,24 84,72 42,96 0,72 0,24" />
+                            <path class="petal-mark" d="M77 48c-6-8-15-8-21 0 6 8 15 8 21 0Z" />
+                        </g>
+                        <g class="mini-fragment coral" transform="translate(144 27)">
+                            <polygon points="42,0 84,24 84,72 42,96 0,72 0,24" />
+                            <path class="petal-mark" d="M7 48c6-8 15-8 21 0-6 8-15 8-21 0Z" />
+                        </g>
+                        <path class="agreement-stitch" d="M116 75h28" />
+                    </svg>
+                </div>
+                <span class="lesson-number">01 · Agreement</span>
+                <h3>Equal glyphs support both sides.</h3>
+                <p>Petal meets petal, wave meets wave, or spark meets spark. That shared seam adds one support to each fragment.</p>
+            </li>
+
+            <li>
+                <div class="lesson-diagram">
+                    <svg viewBox="0 0 260 150" role="img" aria-labelledby="almost-title almost-description">
+                        <title id="almost-title">A connected field of two-support fragments</title>
+                        <desc id="almost-description">Three jade fragments marked two are joined by matching seams and wait in an almost-clear state.</desc>
+                        <path class="field-thread" d="M70 75h120" />
+                        <g class="mini-fragment jade" transform="translate(18 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">2</text></g>
+                        <g class="mini-fragment jade" transform="translate(94 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">2</text></g>
+                        <g class="mini-fragment jade" transform="translate(170 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">2</text></g>
+                    </svg>
+                </div>
+                <span class="lesson-number">02 · The almost</span>
+                <h3>Two seams prepare the route.</h3>
+                <p>A fragment at support two is ready, but not yet resolved. Connect several of them before creating certainty.</p>
+            </li>
+
+            <li>
+                <div class="lesson-diagram">
+                    <svg viewBox="0 0 260 150" role="img" aria-labelledby="resolve-title resolve-description">
+                        <title id="resolve-title">A three-support seed starting a resolution wave</title>
+                        <desc id="resolve-description">An amber fragment marked three sends two visible waves through connected two-support fragments.</desc>
+                        <path class="resolve-wave wave-one" d="M63 75h65" />
+                        <path class="resolve-wave wave-two" d="M132 75h65" />
+                        <g class="mini-fragment amber" transform="translate(17 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">3</text></g>
+                        <g class="mini-fragment jade" transform="translate(94 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">2</text></g>
+                        <g class="mini-fragment jade" transform="translate(171 32)"><polygon points="36,0 72,21 72,63 36,84 0,63 0,21" /><text x="36" y="50">2</text></g>
+                    </svg>
+                </div>
+                <span class="lesson-number">03 · Certainty</span>
+                <h3>A newly reached third seam resolves the field.</h3>
+                <p>The seed becomes wave zero. Recognition then moves outward, one matched connection at a time.</p>
+            </li>
+        </ol>
+    </section>
+
+    <section class="precision-band" aria-labelledby="precision-title">
+        <div class="precision-inner page-width">
+            <div>
+                <p class="eyebrow light">What the wave sees</p>
+                <h2 id="precision-title">Touching is not the same as connected.</h2>
+                <p>
+                    Fragments may touch with different glyphs—mismatches are always legal. A resolution
+                    wave crosses only a matching shared seam. If the next fragment has fewer than two
+                    matching seams, the wave stops there.
+                </p>
+            </div>
+            <dl class="threshold-list">
+                <div><dt><span class="threshold-dot quiet-dot" aria-hidden="true"></span>0–1 seams</dt><dd>Quiet. It remains part of the contour, but cannot carry a wave.</dd></div>
+                <div><dt><span class="threshold-dot almost-dot" aria-hidden="true"></span>2 seams</dt><dd>Almost clear. It resolves when connected to a newly certain seed.</dd></div>
+                <div><dt><span class="threshold-dot seed-dot" aria-hidden="true"></span>3+ seams</dt><dd>Certain. Crossing this threshold starts a resolution wave.</dd></div>
+            </dl>
+        </div>
+    </section>
+
+    <section class="controls-section page-width" id="controls" aria-labelledby="controls-title">
+        <div class="section-copy">
+            <p class="eyebrow">Every input is first-class</p>
+            <h2 id="controls-title">Play the way that feels natural.</h2>
+            <p>Every important distinction is available through text and shape as well as color, sound, or motion.</p>
+        </div>
+
+        <div class="control-grid">
+            <article>
+                <span class="control-icon" aria-hidden="true">↖</span>
+                <h3>Mouse or trackpad</h3>
+                <ol>
+                    <li>Point to an open position to preview its seams and full projected wave.</li>
+                    <li>Use the round arrows to rotate the current fragment.</li>
+                    <li>Click once to hold the preview; click again—or use the confirmation button—to place.</li>
+                </ol>
+            </article>
+            <article>
+                <span class="control-icon" aria-hidden="true">◎</span>
+                <h3>Touch</h3>
+                <ol>
+                    <li>Tap an open position once to inspect the placement.</li>
+                    <li>Rotate with the two round arrow buttons if needed.</li>
+                    <li>Tap again, or use the confirmation button, to commit.</li>
+                </ol>
+            </article>
+            <article>
+                <span class="control-icon" aria-hidden="true">⌨</span>
+                <h3>Keyboard</h3>
+                <dl class="key-list">
+                    <div><dt><kbd>Tab</kbd></dt><dd>Move among controls and open positions</dd></div>
+                    <div><dt><kbd>Enter</kbd> <kbd>Space</kbd></dt><dd>Preview, then place</dd></div>
+                    <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Rotate left or right</dd></div>
+                    <div><dt><kbd>U</kbd></dt><dd>Undo the last placement</dd></div>
+                    <div><dt><kbd>Esc</kbd></dt><dd>Clear the current preview</dd></div>
+                </dl>
+            </article>
+        </div>
+    </section>
+
+    <section class="strategy-section page-width" aria-labelledby="strategy-title">
+        <div class="strategy-card">
+            <div>
+                <p class="eyebrow">A keeper’s first advice</p>
+                <h2 id="strategy-title">Do not rush the third seam.</h2>
+            </div>
+            <ul>
+                <li><strong>Prepare before you prove.</strong> A larger support-two field makes a longer, more satisfying wave.</li>
+                <li><strong>Read the outline.</strong> The amber preview marks every fragment that will resolve before placement.</li>
+                <li><strong>Keep useful mismatches.</strong> A quiet edge now may become the right seam after a later placement.</li>
+                <li><strong>Shape something yours.</strong> After twelve placements, the contour and its chambers enter your archive.</li>
+            </ul>
+        </div>
+        <div class="guide-finale">
+            <BrandMark Size="52" />
+            <div><p class="eyebrow">Ready when you are</p><h2>Make certainty travel.</h2></div>
+            <NavLink class="button button-primary button-large" href="play">Open the plate <span aria-hidden="true">→</span></NavLink>
+        </div>
+    </section>
+</article>

@@ -1,0 +1,17 @@
+{
+  "name": "luminweave-web-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser-level quality gates for the Luminweave PWA.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "axe-core": "4.13.0"
+  }
+}

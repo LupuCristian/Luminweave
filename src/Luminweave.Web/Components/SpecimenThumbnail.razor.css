@@ -1,0 +1,3 @@
+.specimen-thumb { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgb(255 251 242 / 80%) 0 51%, transparent 52%), repeating-radial-gradient(circle, transparent 0 17px, rgb(89 59 70 / 4%) 18px 19px); }
+.thumb-fragment { position: absolute; width: 22%; aspect-ratio: 100 / 116; transform: translate(-50%, -50%); }
+.thumb-fragment.is-dim { opacity: .26; filter: grayscale(.35); }

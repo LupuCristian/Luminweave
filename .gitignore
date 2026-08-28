@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/coverage/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.cache
+*.log
+artifacts/
+**/node_modules/
+playwright-report/
+test-results/

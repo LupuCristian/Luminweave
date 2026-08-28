@@ -1,0 +1,210 @@
+.app-shell {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+}
+
+.site-header {
+    grid-row: 1;
+    width: min(100% - 2rem, 82rem);
+    min-height: 4.75rem;
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    position: relative;
+    z-index: 50;
+}
+
+::deep .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .7rem;
+    color: var(--ink-strong);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+}
+
+::deep .brand-word {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+
+.site-nav {
+    display: flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .3rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface-raised) 72%, transparent);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(18px);
+}
+
+.site-nav ::deep a {
+    min-height: 2.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .45rem .85rem;
+    color: var(--ink-muted);
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .015em;
+    transition: color var(--speed-fast), background var(--speed-fast), transform var(--speed-fast);
+}
+
+.site-nav ::deep a:hover {
+    color: var(--ink-strong);
+    background: var(--surface-soft);
+}
+
+.site-nav ::deep a.active {
+    color: var(--mulberry-700);
+    background: var(--surface-solid);
+    box-shadow: inset 0 0 0 1px var(--line-medium), 0 1px 5px rgb(65 42 52 / 10%);
+}
+
+.site-nav ::deep .nav-icon-link {
+    width: 2.35rem;
+    padding: .55rem;
+}
+
+.site-nav ::deep svg {
+    width: 1rem;
+    fill: currentColor;
+}
+
+#main-content {
+    grid-row: 3;
+    min-width: 0;
+    outline: none;
+}
+
+.storage-warning {
+    grid-row: 2;
+    width: min(100% - 2rem, 82rem);
+    margin: .15rem auto .75rem;
+    padding: .72rem .9rem;
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    color: var(--ink-strong);
+    border: 2px solid #8b4f21;
+    border-radius: var(--radius-md);
+    background: #f8e3b5;
+    box-shadow: 0 .45rem 1.2rem rgb(91 52 31 / 10%);
+    font-size: .82rem;
+    font-weight: 650;
+    line-height: 1.45;
+}
+
+.storage-warning > span:first-child {
+    flex: 0 0 auto;
+    color: #713713;
+    font-size: 1rem;
+    line-height: 1.2;
+}
+
+.site-footer {
+    grid-row: 4;
+    width: min(100% - 2rem, 82rem);
+    margin-inline: auto;
+    min-height: 4.5rem;
+    padding-block: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .65rem;
+    color: var(--ink-faint);
+    font-size: .76rem;
+    text-align: center;
+}
+
+.footer-dot {
+    color: var(--amber-500);
+    font-size: .48rem;
+}
+
+@media (max-width: 720px) {
+    .site-header {
+        width: min(100% - 1rem, 82rem);
+        min-height: 4.25rem;
+        padding-block: .65rem;
+        flex-direction: column;
+        justify-content: center;
+        gap: .55rem;
+    }
+
+    ::deep .brand-word { display: inline; }
+
+    .site-nav {
+        width: 100%;
+        max-width: none;
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow: visible;
+        border-radius: var(--radius-lg);
+    }
+
+    .site-nav ::deep a {
+        min-height: 2.75rem;
+        padding-inline: .7rem;
+        flex: 1 1 auto;
+        white-space: nowrap;
+    }
+
+    .site-nav ::deep .nav-icon-link {
+        width: auto;
+        gap: .4rem;
+    }
+
+    .site-nav ::deep .nav-icon-link::after {
+        content: "Settings";
+    }
+
+    .site-footer {
+        flex-wrap: wrap;
+        gap: .35rem .55rem;
+    }
+
+    .storage-warning {
+        width: min(100% - 1rem, 82rem);
+        margin-bottom: .55rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .site-nav {
+        border-color: CanvasText;
+        background: Canvas;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+
+    .site-nav ::deep a.active {
+        forced-color-adjust: none;
+        color: HighlightText;
+        -webkit-text-fill-color: HighlightText;
+        border: 2px solid Highlight;
+        background: Highlight;
+        box-shadow: none;
+    }
+
+    .storage-warning {
+        color: CanvasText;
+        border-color: CanvasText;
+        background: Canvas;
+        box-shadow: none;
+    }
+
+    .storage-warning > span:first-child { color: Highlight; }
+
+    .footer-dot { color: CanvasText; }
+}

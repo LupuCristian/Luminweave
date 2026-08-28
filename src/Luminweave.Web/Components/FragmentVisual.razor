@@ -1,0 +1,156 @@
+@if (Fragment is not null)
+{
+    <svg class="fragment-visual @FaceClass"
+         viewBox="0 0 100 116"
+         role="@(HasAccessibleLabel ? "img" : null)"
+         aria-label="@(HasAccessibleLabel ? AccessibleLabel : null)"
+         aria-hidden="@(HasAccessibleLabel ? null : "true")">
+        <polygon class="fragment-shadow" points="50,3 95,29 95,87 50,113 5,87 5,29" />
+        <polygon class="fragment-face" points="50,2 95,28 95,88 50,114 5,88 5,28" />
+        <polygon class="fragment-inset" points="50,8 90,31 90,85 50,108 10,85 10,31" />
+
+        @foreach (var direction in HexDirectionExtensions.All)
+        {
+            var glyph = Fragment.GlyphAt(direction, Rotation);
+            if (glyph != GlyphFamily.None)
+            {
+                var geometry = Geometry(direction);
+                <g class="seam-mark @GlyphClass(glyph)">
+                    <path class="seam-thread" d="@FormattableString.Invariant($"M50 58 L{geometry.InnerX} {geometry.InnerY}")" />
+                    <g transform="translate(@geometry.EdgeX @geometry.EdgeY) rotate(@geometry.Angle)">
+                        @switch (glyph)
+                        {
+                            case GlyphFamily.Petal:
+                                <path class="glyph-shape glyph-petal" d="M-6 0C-3-5 3-5 6 0 3 5-3 5-6 0Z" />
+                                break;
+                            case GlyphFamily.Wave:
+                                <path class="glyph-shape glyph-wave" d="M-7-2c2.3-3 4.7-3 7 0s4.7 3 7 0M-7 3c2.3-3 4.7-3 7 0s4.7 3 7 0" />
+                                break;
+                            case GlyphFamily.Spark:
+                                <path class="glyph-shape glyph-spark" d="M0-7 2-2 7 0 2 2 0 7-2 2-7 0-2-2Z" />
+                                break;
+                        }
+                    </g>
+                </g>
+            }
+        }
+
+        <circle class="fragment-heart" cx="50" cy="58" r="8.5" />
+        @if (Fragment.Kind == FragmentKind.Archive)
+        {
+            <path class="archive-mark" d="M50 51v14M43 58h14" />
+        }
+        else
+        {
+            <path class="center-stitch" d="M45 58h10M50 53v10" />
+        }
+
+        @for (var index = 0; index < Math.Min(Support, 6); index++)
+        {
+            var pip = SupportPip(index);
+            <circle class="support-pip" cx="@pip.X" cy="@pip.Y" r="1.8" />
+        }
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Fragment? Fragment { get; set; }
+
+    [Parameter]
+    public int Rotation { get; set; }
+
+    [Parameter]
+    public int Support { get; set; }
+
+    [Parameter]
+    public bool IsResolved { get; set; }
+
+    [Parameter]
+    public bool IsPreview { get; set; }
+
+    [Parameter]
+    public string? AccessibleLabel { get; set; }
+
+    private bool HasAccessibleLabel => !string.IsNullOrWhiteSpace(AccessibleLabel);
+
+    private string FaceClass => string.Join(' ', new[]
+    {
+        $"tone-{DominantFamily().ToString().ToLowerInvariant()}",
+        Fragment?.Kind == FragmentKind.Archive ? "is-archive" : string.Empty,
+        IsResolved ? "is-resolved" : string.Empty,
+        IsPreview ? "is-preview" : string.Empty
+    }.Where(value => value.Length > 0));
+
+    private GlyphFamily DominantFamily()
+    {
+        if (Fragment is null)
+        {
+            return GlyphFamily.Petal;
+        }
+
+        return new[] { GlyphFamily.Petal, GlyphFamily.Wave, GlyphFamily.Spark }
+            .OrderByDescending(Fragment.Glyphs.Count)
+            .ThenBy(family => family)
+            .First();
+    }
+
+    private static string GlyphClass(GlyphFamily glyph) =>
+        $"glyph-{glyph.ToString().ToLowerInvariant()}";
+
+    public static string Describe(
+        Fragment fragment,
+        int rotation = 0,
+        string subject = "Fragment")
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        var normalizedRotation = ((rotation % 6) + 6) % 6;
+        return $"{subject}, rotation {normalizedRotation * 60} degrees. {DescribeEdges(fragment, normalizedRotation)}";
+    }
+
+    public static string DescribeEdges(Fragment fragment, int rotation = 0)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+        var edges = HexDirectionExtensions.All.Select(direction =>
+            $"{DirectionName(direction)}: {GlyphName(fragment.GlyphAt(direction, rotation))}");
+        return $"Edges clockwise from east: {string.Join("; ", edges)}.";
+    }
+
+    public static string DirectionName(HexDirection direction) => direction switch
+    {
+        HexDirection.East => "east",
+        HexDirection.SouthEast => "south-east",
+        HexDirection.SouthWest => "south-west",
+        HexDirection.West => "west",
+        HexDirection.NorthWest => "north-west",
+        HexDirection.NorthEast => "north-east",
+        _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
+    };
+
+    private static string GlyphName(GlyphFamily glyph) => glyph switch
+    {
+        GlyphFamily.None => "closed",
+        GlyphFamily.Petal => "petal",
+        GlyphFamily.Wave => "wave",
+        GlyphFamily.Spark => "spark",
+        _ => throw new ArgumentOutOfRangeException(nameof(glyph), glyph, null)
+    };
+
+    private static (double EdgeX, double EdgeY, double InnerX, double InnerY, int Angle) Geometry(
+        HexDirection direction) => direction switch
+    {
+        HexDirection.East => (92, 58, 72, 58, 0),
+        HexDirection.SouthEast => (72, 99, 61, 79, 60),
+        HexDirection.SouthWest => (28, 99, 39, 79, 120),
+        HexDirection.West => (8, 58, 28, 58, 180),
+        HexDirection.NorthWest => (28, 17, 39, 37, 240),
+        HexDirection.NorthEast => (72, 17, 61, 37, 300),
+        _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
+    };
+
+    private static (double X, double Y) SupportPip(int index)
+    {
+        var angle = (-90 + index * 60) * Math.PI / 180;
+        return (50 + Math.Cos(angle) * 13, 58 + Math.Sin(angle) * 13);
+    }
+}

@@ -1,0 +1,29 @@
+<div class="specimen-stage" aria-hidden="true">
+    <div class="stage-halo"></div>
+    <svg class="hero-specimen" viewBox="0 0 520 520">
+        <defs>
+            <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0" /><stop offset="1" stop-color="#ddcfc0" /></linearGradient>
+            <linearGradient id="coralGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ed9a7e" /><stop offset="1" stop-color="#a84761" /></linearGradient>
+            <linearGradient id="jadeGlass" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#315e58" /><stop offset="1" stop-color="#85ad92" /></linearGradient>
+            <linearGradient id="amberGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d487" /><stop offset="1" stop-color="#c8833e" /></linearGradient>
+            <filter id="softDepth" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#3d2833" flood-opacity=".18" /></filter>
+            <filter id="resolveGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+            <path id="hex" d="M0-54 46.8-27v54L0 54l-46.8-27v-54Z" />
+        </defs>
+
+        <g class="specimen-shadow" filter="url(#softDepth)" transform="translate(260 255)">
+            <g class="fragment fragment-a" transform="translate(0 -108)"><use href="#hex" fill="url(#porcelain)" /><path d="M0-39v16M34-19 20-11M-34 19l14-8" class="seam seam-ink" /><circle cy="-31" r="4" class="glyph glyph-spark" /></g>
+            <g class="fragment fragment-b" transform="translate(-93.6 -54)"><use href="#hex" fill="url(#jadeGlass)" /><path d="m35-20-15 9M35 20l-15-9M0 39V23" class="seam seam-light" /><path d="M25-15c7-5 12-3 16 4-7 5-12 3-16-4Z" class="glyph-fill" /></g>
+            <g class="fragment fragment-c resolved-fragment" transform="translate(0 0)"><use href="#hex" fill="url(#amberGlass)" /><path d="M0-39v16M34-19 20-11M34 19l-14-8M0 39V23M-34 19l14-8M-34-19l14 8" class="seam seam-light" /><path d="m0-6 7 6-7 6-7-6Z" class="glyph-fill" /></g>
+            <g class="fragment fragment-d" transform="translate(93.6 54)"><use href="#hex" fill="url(#coralGlass)" /><path d="M-34-19l14 8M0 39V23M34 19l-14-8" class="seam seam-light" /><path d="M-8 0c5-7 11-7 16 0-5 7-11 7-16 0Z" class="glyph-fill" /></g>
+            <g class="fragment fragment-e" transform="translate(-93.6 54)"><use href="#hex" fill="url(#porcelain)" /><path d="M34-19 20-11M34 19l-14-8M0 39V23" class="seam seam-ink" /><path d="M-9 2c4-8 14-8 18 0M-7 8c3-5 11-5 14 0" class="glyph-wave" /></g>
+            <g class="fragment fragment-f" transform="translate(0 108)"><use href="#hex" fill="url(#jadeGlass)" /><path d="M0-39v16M-34-19l14 8M34-19 20-11" class="seam seam-light" /><path d="M0-8c8 4 8 12 0 16-8-4-8-12 0-16Z" class="glyph-fill" /></g>
+            <g class="fragment fragment-g ghost-fragment" transform="translate(93.6 -54)"><use href="#hex" fill="none" stroke="#8d6b78" stroke-width="2" stroke-dasharray="5 7" /><path d="M-34 19l14-8M0 39V23" class="seam seam-ghost" /></g>
+        </g>
+
+        <path class="recognition-ring" d="M260 74c103 0 186 81 186 181s-83 181-186 181S74 355 74 255 157 74 260 74Z" />
+        <g class="floating-stitches"><path d="M72 158c16-7 28-3 38 11" /><path d="M407 332c13 1 23 8 29 22" /><path d="M382 105c5 13 2 25-9 35" /></g>
+    </svg>
+
+    <div class="specimen-label"><span>Archive specimen 001</span><strong>The Patient Ember</strong></div>
+</div>
