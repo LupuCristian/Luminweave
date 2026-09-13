@@ -21,11 +21,4 @@ test-results/
 **/MemoryCaptures/
 **/Recordings/
 **/.vsconfig
-src/ForestExpedition/*.csproj
-src/ForestExpedition/*.sln
-src/ForestExpedition/*.slnx
-tools/forest/.cache/
 **/__pycache__/
-src/ForestExpedition/Assets/Art/SourceData~/
-src/ForestExpedition/Assets/Art/Preview~/
-src/ForestExpedition/Assets/Resources/PerformanceTestRun*.json*

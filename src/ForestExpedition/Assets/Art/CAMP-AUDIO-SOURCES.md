@@ -1,9 +1,0 @@
-# Recorded campfire audio
-
-`Resources/ForestCamp/fire_crackle.wav` is an edit of **fire small campfire crackling short +air tone.flac**, a microphone field recording by **kyles**. The [original uploader page](https://freesound.org/people/kyles/sounds/637523/) identifies the recording equipment and explicitly licenses the sound under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Verified 2026-09-13. Credit is retained for provenance; CC0 does not require attribution.
-
-The downloaded source is the site's publicly provided high-quality MP3 preview of the original FLAC recording. No account or payment is required for that derivative. Its exact URL, SHA-256, source size, crop, edits and output metrics are recorded in `camp-audio-manifest.json`.
-
-`python tools/forest/fetch_camp_audio.py` reproduces the prepared output using the same numpy, scipy and soundfile dependencies as `fetch_weapon_audio.py`. It verifies the pinned source hash before decoding, crops seconds 3–23, filters sub-bass and frequencies above 10.5 kHz, folds to mono for world spatialization, and resamples to 24 kHz PCM16. A one-second equal-power circular overlap creates a 19-second loop with a checked sample-continuous boundary. Peak normalization retains the recording's natural crackle dynamics; no generated pops or repeated synthetic texture are added. `--stage DIRECTORY` prepares the same bytes outside live Unity Assets when a build is running.
-
-The camp owns one spatial looping AudioSource and shares the Resources-owned clip. Its distance attenuation and volume are controlled by CampSystem. The recorded asset remains alive when an individual camp is dismantled; only a missing resource uses the procedural emergency fallback. Native listening and full-scene output measurement remain separate from the generator's peak, RMS and seam checks.

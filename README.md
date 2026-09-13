@@ -1,10 +1,8 @@
 # Luminweave
 
-## Native forest prototype
+## Forest game location
 
-**Forest Expedition** is a separate Unity HDRP first-person forest in `src/ForestExpedition`: streamed terrain, a continuous river, storm weather, wildlife, an articulated body, recorded footsteps and a rifle with swept projectiles and surface impacts. Run `./tools/forest/play.ps1` to open its Windows build, or `./tools/forest/build.ps1` to rebuild it. See [the forest implementation, controls and validation](docs/FOREST.md). The original Luminweave app is described below.
-
-The [restart checkpoint](docs/FOREST-HANDOFF.md) records current work and validation. The [complete forest plan](docs/FOREST-PLAN.md) preserves the requested improvements and their order across sessions.
+**Forest Expedition has moved into [Ground Signal](https://github.com/LupuCristian/GroundSignal).** Its active checkout is `C:\Users\crist\source\repos\GroundSignalPlay`, Unity project `src/ForestExpedition`. Launch `GroundSignalPlay/PLAY_GROUND_SIGNAL.cmd`; its complete plan is `GroundSignalPlay/docs/FOREST-PLAN.md`. This repository now contains only the Luminweave puzzle. Original forest history remains on this branch through `f6ef788` and is also preserved as `forest-source-archive` in Ground Signal.
 
 ![Luminweave — a calm, constructive pattern game](docs/luminweave-banner.svg)
 
