@@ -7,6 +7,8 @@ namespace ForestExpedition.Player
     /// <summary>Articulates the authored clothing, gloves and boots using two-bone limb poses.</summary>
     internal sealed class ExplorerBody : MonoBehaviour
     {
+        internal const uint RenderingLayer = 1u << 1;
+
         private sealed class Segment
         {
             public Transform Node;
@@ -55,6 +57,9 @@ namespace ForestExpedition.Player
             foreach (var collider in visual.GetComponentsInChildren<Collider>()) collider.enabled = false;
             foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
             {
+                // A separate HDRP layer prevents the camera-mounted flashlight being
+                // blocked by its wearer's hands while world lights retain body shadows.
+                renderer.renderingLayerMask = RenderingLayer;
                 renderer.shadowCastingMode = renderer.name.Contains("Head") ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 renderer.receiveShadows = true;
             }
@@ -144,10 +149,8 @@ namespace ForestExpedition.Player
             else if (explorer.RifleSelected)
             {
                 rightPalm = rifle.RightGripPosition;
-                leftPalm = rifle.LeftGripPosition;
                 rightRotation = rifle.GripRotation * Quaternion.Euler(12, 0, -90);
-                leftRotation = rifle.GripRotation * Quaternion.Euler(90, -90, 0);
-                if (rifle.IsReloading) leftPalm += view.transform.TransformDirection(new Vector3(0, -0.2f, -0.22f));
+                rifle.GetSupportHandPose(out leftPalm, out leftRotation);
             }
             else if (swimming > 0)
             {

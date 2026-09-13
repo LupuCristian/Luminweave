@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ForestExpedition.World
 {
     public sealed class ForestAssets : ScriptableObject
     {
+        private readonly Dictionary<GameObject, float> modelHeights = new Dictionary<GameObject, float>();
         public GameObject PineA;
         public GameObject PineB;
         public GameObject PineALod;
@@ -34,6 +36,28 @@ namespace ForestExpedition.World
         public TerrainLayer ForestFloor;
         public TerrainLayer Moss;
         public TerrainLayer Stone;
+        public TerrainLayer ForestLitter;
+
+        public float ModelHeight(GameObject model)
+        {
+            if (modelHeights.TryGetValue(model, out float height)) return height;
+            float minimum = float.MaxValue, maximum = float.MinValue;
+            foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null) continue;
+                Bounds bounds = filter.sharedMesh.bounds;
+                Matrix4x4 local = model.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 sign = new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1);
+                    float y = local.MultiplyPoint3x4(bounds.center + Vector3.Scale(bounds.extents, sign)).y;
+                    minimum = Mathf.Min(minimum, y); maximum = Mathf.Max(maximum, y);
+                }
+            }
+            height = maximum > minimum ? maximum - minimum : 1;
+            modelHeights.Add(model, height);
+            return height;
+        }
 
         public void ApplyWildlifeMaterials(GameObject model)
         {

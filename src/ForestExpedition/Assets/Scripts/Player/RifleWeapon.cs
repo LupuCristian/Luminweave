@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using ForestExpedition.World;
 
 namespace ForestExpedition.Player
 {
@@ -13,9 +14,6 @@ namespace ForestExpedition.Player
         private Transform muzzle;
         private Transform rightGrip;
         private Transform leftGrip;
-        private AudioSource audioSource;
-        private AudioClip shotSound;
-        private AudioClip reloadSound;
         private Light flash;
         private Material brass;
         private readonly Rigidbody[] cases = new Rigidbody[14];
@@ -27,6 +25,18 @@ namespace ForestExpedition.Player
         private float aimBlend;
         private float flashRemaining;
         private Transform model;
+        private Transform magazine, bolt, trigger;
+        private Vector3 magazineRest, boltRest;
+        private Quaternion magazineRotation, triggerRotation;
+        private float cameraRecovery, recoilVelocity, reloadElapsed;
+        private Vector2 sway;
+        private Quaternion previousViewRotation;
+        private GameObject flightRoot, impactRoot, audioRoot;
+        public RifleAudio Sound { get; private set; }
+        public BallisticProjectileSystem Projectiles { get; private set; }
+        public BallisticImpactEffects BallisticEffects { get; private set; }
+        public int LastProjectileId { get; private set; }
+        public Vector3 MuzzlePosition => muzzle.position;
         public int Ammunition { get; private set; } = MagazineCapacity;
         public int Reserve { get; private set; } = 150;
         public bool IsReloading => reloadRemaining > 0;
@@ -35,6 +45,40 @@ namespace ForestExpedition.Player
             ? leftGrip.position - transform.forward * 0.055f
             : transform.TransformPoint(new Vector3(0, -0.035f, 0.15f));
         public Quaternion GripRotation => transform.rotation;
+
+        public void GetSupportHandPose(out Vector3 position, out Quaternion rotation)
+        {
+            var support = LeftGripPosition;
+            var supportRotation = GripRotation * Quaternion.Euler(90, -90, 0);
+            position = support;
+            rotation = supportRotation;
+            if (!IsReloading) return;
+            var magazineGrip = magazine != null
+                ? magazine.TransformPoint(new Vector3(-0.018f, -0.1f, 0.025f))
+                : transform.TransformPoint(new Vector3(-0.018f, -0.135f, 0.045f));
+            var magazineGripRotation = GripRotation * Quaternion.Euler(0, 0, 90);
+            var boltGrip = (bolt != null ? bolt.position : transform.TransformPoint(new Vector3(0, 0.02f, 0.035f)))
+                + transform.right * 0.04f;
+            var boltGripRotation = GripRotation * Quaternion.Euler(10, 0, 170);
+            if (reloadElapsed < 1.4f)
+            {
+                var reach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.08f, 0.3f, reloadElapsed));
+                position = Vector3.Lerp(support, magazineGrip, reach);
+                rotation = Quaternion.Slerp(supportRotation, magazineGripRotation, reach);
+            }
+            else if (reloadElapsed < 1.8f)
+            {
+                var reach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.4f, 1.55f, reloadElapsed));
+                position = Vector3.Lerp(magazineGrip, boltGrip, reach);
+                rotation = Quaternion.Slerp(magazineGripRotation, boltGripRotation, reach);
+            }
+            else
+            {
+                var returnToGrip = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.8f, 2.05f, reloadElapsed));
+                position = Vector3.Lerp(boltGrip, support, returnToGrip);
+                rotation = Quaternion.Slerp(boltGripRotation, supportRotation, returnToGrip);
+            }
+        }
 
         public void Initialize(FirstPersonExplorer player, Camera camera, Transform visual)
         {
@@ -50,6 +94,9 @@ namespace ForestExpedition.Player
                     if (node.name == "Grip_R") rightGrip = node;
                     if (node.name == "Grip_L") leftGrip = node;
                     if (node.name == "Muzzle" || node.name == "RifleMuzzle") muzzle = node;
+                    if (node.name == "RifleMagazine") magazine = node;
+                    if (node.name == "RifleBolt") bolt = node;
+                    if (node.name == "RifleTrigger") trigger = node;
                 }
                 foreach (var shape in visual.GetComponentsInChildren<Collider>()) shape.enabled = false;
                 foreach (var renderer in visual.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -68,11 +115,20 @@ namespace ForestExpedition.Player
             var flashData = flash.gameObject.AddComponent<HDAdditionalLightData>();
             flashData.volumetricDimmer = 0.25f;
             flash.enabled = false;
-            audioSource = gameObject.AddComponent<AudioSource>();
-            audioSource.spatialBlend = 0;
-            audioSource.playOnAwake = false;
-            shotSound = CreateSound(false);
-            reloadSound = CreateSound(true);
+            audioRoot = new GameObject("Recorded rifle sound presentation");
+            Sound = audioRoot.AddComponent<RifleAudio>();
+            Sound.Initialize();
+            explorer.PauseChanged += OnPauseChanged;
+            if (magazine != null) { magazineRest = magazine.localPosition; magazineRotation = magazine.localRotation; }
+            if (bolt != null) boltRest = bolt.localPosition;
+            if (trigger != null) triggerRotation = trigger.localRotation;
+            previousViewRotation = view.transform.rotation;
+            impactRoot = new GameObject("Ballistic impact presentation");
+            BallisticEffects = impactRoot.AddComponent<BallisticImpactEffects>();
+            BallisticEffects.Initialize();
+            flightRoot = new GameObject("Swept projectile simulation");
+            Projectiles = flightRoot.AddComponent<BallisticProjectileSystem>();
+            Projectiles.Initialize(explorer, BallisticEffects);
             CreateCases();
             UpdatePose(0, 0);
         }
@@ -80,12 +136,22 @@ namespace ForestExpedition.Player
         public void Tick(float seconds, bool aiming, bool firing, bool reload, float gait, float speed)
         {
             cooldown = Mathf.Max(0, cooldown - seconds);
-            recoil = Mathf.MoveTowards(recoil, 0, seconds * 5);
+            recoil = Mathf.SmoothDamp(recoil, 0, ref recoilVelocity, 0.115f, 15, seconds);
+            var recovered = Mathf.Min(cameraRecovery, seconds * 1.15f);
+            cameraRecovery -= recovered;
+            if (recovered > 0) explorer.AddViewRecoil(-recovered, 0);
+            var viewDelta = Quaternion.Inverse(previousViewRotation) * view.transform.rotation;
+            previousViewRotation = view.transform.rotation;
+            var angles = viewDelta.eulerAngles;
+            var desiredSway = new Vector2(Mathf.DeltaAngle(0, angles.y), Mathf.DeltaAngle(0, angles.x));
+            sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(desiredSway, 4), 1 - Mathf.Exp(-seconds * 8));
             aimBlend = Mathf.Lerp(aimBlend, aiming ? 1 : 0, 1 - Mathf.Exp(-seconds * 11));
             if (reload) BeginReload();
             if (reloadRemaining > 0)
             {
                 reloadRemaining = Mathf.Max(0, reloadRemaining - seconds);
+                reloadElapsed += seconds;
+                Sound.TickReload(reloadElapsed, transform.position);
                 if (reloadRemaining <= 0)
                 {
                     var count = Mathf.Min(MagazineCapacity - Ammunition, Reserve);
@@ -95,6 +161,7 @@ namespace ForestExpedition.Player
             }
             else if (firing) TryFire();
             UpdatePose(gait, speed);
+            UpdateMechanism();
         }
 
         private void LateUpdate()
@@ -109,13 +176,15 @@ namespace ForestExpedition.Player
         {
             Ammunition--;
             cooldown = 0.14f;
-            recoil = Mathf.Min(1.5f, recoil + 0.8f);
+            recoil = Mathf.Min(1.8f, recoil + 0.95f);
             flashRemaining = 0.045f;
-            audioSource.pitch = Random.Range(0.95f, 1.04f);
-            audioSource.PlayOneShot(shotSound, 0.65f);
+            Sound.PlayShot(muzzle.position, transform.right);
             explorer.EmitNoise(70);
-            var direction = (view.transform.forward + view.transform.up * recoil * 0.003f).normalized;
-            ResolveHit(direction);
+            var direction = view.transform.forward;
+            LaunchProjectile(direction);
+            var cameraKick = Mathf.Lerp(0.4f, 0.25f, aimBlend);
+            explorer.AddViewRecoil(cameraKick, Random.Range(-0.09f, 0.11f));
+            cameraRecovery += cameraKick * 0.72f;
             var casing = cases[caseCursor];
             casing.gameObject.SetActive(true);
             casing.position = transform.TransformPoint(new Vector3(0.06f, 0.05f, 0.06f));
@@ -126,38 +195,60 @@ namespace ForestExpedition.Player
             caseCursor = (caseCursor + 1) % cases.Length;
         }
 
-        private void ResolveHit(Vector3 direction)
+        private void LaunchProjectile(Vector3 direction)
         {
             var origin = view.transform.position;
-            var physicalHit = Physics.Raycast(origin, direction, out var hit, 150,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             var barrelPath = muzzle.position - origin;
-            if (barrelPath.sqrMagnitude > 0.001f
-                && Physics.SphereCast(origin, 0.035f, barrelPath.normalized, out var obstruction, barrelPath.magnitude,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && (!physicalHit || obstruction.distance < hit.distance))
+            RaycastHit obstruction = default;
+            var blocked = barrelPath.sqrMagnitude > 0.001f
+                && Physics.SphereCast(origin, 0.035f, barrelPath.normalized, out obstruction, barrelPath.magnitude,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (Mathf.Abs(barrelPath.y) > 0.001f && explorer.IsWaterAtPosition != null)
             {
-                hit = obstruction;
-                physicalHit = true;
-            }
-            if (Mathf.Abs(direction.y) > 0.0001f && explorer.IsWaterAtPosition != null)
-            {
-                var waterDistance = (explorer.WaterSurfaceLevel - origin.y) / direction.y;
-                var waterPoint = origin + direction * waterDistance;
-                if (waterDistance > 0 && waterDistance <= 150 && (!physicalHit || waterDistance < hit.distance)
+                var crossing = (explorer.WaterSurfaceLevel - origin.y) / barrelPath.y;
+                var waterPoint = origin + barrelPath * crossing;
+                if (crossing > 0 && crossing < 1 && (!blocked || crossing * barrelPath.magnitude < obstruction.distance)
                     && explorer.IsWaterAtPosition(waterPoint))
                 {
-                    explorer.ReportImpact(waterPoint, Vector3.up);
+                    Projectiles.ResolveMuzzleObstruction(new RaycastHit { point = waterPoint, normal = Vector3.up },
+                        direction, BallisticProjectileSystem.RifleDamage, BallisticSurface.Water);
+                    LastProjectileId = -1;
                     return;
                 }
             }
-            if (physicalHit)
+            if (blocked)
             {
-                hit.collider.GetComponentInParent<World.LivingEntity>()?.ApplyDamage(34, hit.point, direction);
-                if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
-                    hit.rigidbody.AddForceAtPosition(direction * 7, hit.point, ForceMode.Impulse);
-                explorer.ReportImpact(hit.point, hit.normal);
+                Projectiles.ResolveMuzzleObstruction(obstruction, direction, BallisticProjectileSystem.RifleDamage);
+                LastProjectileId = -1;
+                return;
             }
+            // The reticle supplies a convergence point; the projectile begins at the actual muzzle.
+            var convergence = origin + direction * 100;
+            if (Physics.Raycast(origin, direction, out var sight, 100, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                convergence = sight.point;
+            var launchDirection = (convergence - muzzle.position).normalized;
+            if (launchDirection.sqrMagnitude < 0.5f) launchDirection = direction;
+            var tracer = (Projectiles.TotalLaunched + 1) % 4 == 0;
+            LastProjectileId = Projectiles.Launch(muzzle.position, launchDirection * BallisticProjectileSystem.RifleSpeed,
+                BallisticProjectileSystem.RifleDamage, tracer);
+        }
+
+        private void UpdateMechanism()
+        {
+            if (magazine != null)
+            {
+                var removal = IsReloading ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.1f, 0.48f, reloadElapsed))
+                    * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.0f, 1.45f, reloadElapsed))) : 0;
+                magazine.localPosition = magazineRest + new Vector3(-0.025f, -0.2f, -0.035f) * removal;
+                magazine.localRotation = magazineRotation * Quaternion.Euler(removal * 19, 0, -removal * 8);
+            }
+            if (bolt != null)
+            {
+                var reloadBolt = IsReloading ? Mathf.Sin(Mathf.Clamp01((reloadElapsed - 1.5f) / 0.32f) * Mathf.PI) : 0;
+                var shotBolt = Mathf.Clamp01(cooldown / 0.14f);
+                bolt.localPosition = boltRest + Vector3.back * (Mathf.Max(reloadBolt, shotBolt) * 0.065f);
+            }
+            if (trigger != null) trigger.localRotation = triggerRotation * Quaternion.Euler(cooldown > 0.08f ? -8 : 0, 0, 0);
         }
 
         public bool TryFire()
@@ -171,8 +262,8 @@ namespace ForestExpedition.Player
         {
             if (reloadRemaining > 0 || Ammunition >= MagazineCapacity || Reserve <= 0) return false;
             reloadRemaining = 2.05f;
-            audioSource.pitch = 1;
-            audioSource.PlayOneShot(reloadSound, 0.4f);
+            reloadElapsed = 0;
+            Sound.BeginReload();
             return true;
         }
 
@@ -182,19 +273,42 @@ namespace ForestExpedition.Player
             var reloadPhase = IsReloading ? Mathf.Sin(Mathf.Clamp01(reloadRemaining / 2.05f) * Mathf.PI) : 0;
             transform.localPosition = Vector3.Lerp(new Vector3(0.17f, -0.1f, 0.45f), new Vector3(0, -0.075f, 0.28f), aimBlend)
                 + new Vector3(Mathf.Sin(gait) * bob * 0.008f, Mathf.Sin(gait * 2) * bob * 0.007f - reloadPhase * 0.15f, -recoil * 0.045f);
-            transform.localRotation = Quaternion.Euler(-recoil * 3.5f + reloadPhase * 20,
-                (1 - aimBlend) * -10 + reloadPhase * -23, reloadPhase * -28);
+            transform.localPosition += new Vector3(-sway.x, sway.y, 0) * (0.003f * (1 - aimBlend * 0.65f));
+            transform.localRotation = Quaternion.Euler(-recoil * 4.5f + reloadPhase * 20 - sway.y * 0.25f,
+                (1 - aimBlend) * -10 + reloadPhase * -23 - sway.x * 0.35f, reloadPhase * -28 + recoil * 0.8f);
         }
 
-        public void CancelReload() { reloadRemaining = 0; if (flash != null) flash.enabled = false; }
+        public void CancelReload()
+        {
+            reloadRemaining = 0;
+            if (Sound != null) Sound.CancelReload();
+            if (flash != null) flash.enabled = false;
+            UpdateMechanism();
+        }
         public void SetVisible(bool visible)
         {
             if (model != null) model.gameObject.SetActive(visible);
-            if (!visible) { flashRemaining = 0; if (flash != null) flash.enabled = false; }
+            if (!visible)
+            {
+                if (IsReloading) CancelReload();
+                flashRemaining = cameraRecovery = 0;
+                recoil = recoilVelocity = aimBlend = 0;
+                sway = Vector2.zero;
+                previousViewRotation = view.transform.rotation;
+                if (flash != null) flash.enabled = false;
+            }
         }
         public void ShiftOrigin(Vector3 shift)
         {
             foreach (var casing in cases) if (casing != null) casing.position -= shift;
+            if (Projectiles != null) Projectiles.ShiftOrigin(shift);
+            if (BallisticEffects != null) BallisticEffects.ShiftOrigin(shift);
+            if (Sound != null) Sound.ShiftOrigin(shift);
+        }
+
+        private void OnPauseChanged(bool paused)
+        {
+            if (Sound != null) Sound.SetReloadPaused(paused);
         }
 
         private void CreateCases()
@@ -218,31 +332,14 @@ namespace ForestExpedition.Player
             }
         }
 
-        private static AudioClip CreateSound(bool reload)
-        {
-            const int rate = 24000;
-            var samples = new float[reload ? rate : rate / 2];
-            var noise = new System.Random(reload ? 915 : 731);
-            for (var i = 0; i < samples.Length; i++)
-            {
-                var t = (float)i / rate;
-                var envelope = reload
-                    ? Mathf.Exp(-Mathf.Abs(t - 0.08f) * 100) + Mathf.Exp(-Mathf.Abs(t - 0.68f) * 85)
-                    : Mathf.Exp(-t * 25) * 0.8f + Mathf.Exp(-t * 8) * 0.14f;
-                samples[i] = ((float)noise.NextDouble() * 2 - 1) * envelope * 0.6f
-                    + (reload ? 0 : Mathf.Sin(t * 2 * Mathf.PI * (105 - t * 40)) * Mathf.Exp(-t * 18) * 0.25f);
-            }
-            var clip = AudioClip.Create(reload ? "Rifle magazine and bolt" : "Rifle report", samples.Length, 1, rate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
         private void OnDestroy()
         {
+            if (explorer != null) explorer.PauseChanged -= OnPauseChanged;
             foreach (var casing in cases) if (casing != null) Destroy(casing.gameObject);
-            if (shotSound != null) Destroy(shotSound);
-            if (reloadSound != null) Destroy(reloadSound);
             if (brass != null) Destroy(brass);
+            if (flightRoot != null) Destroy(flightRoot);
+            if (impactRoot != null) Destroy(impactRoot);
+            if (audioRoot != null) Destroy(audioRoot);
         }
     }
 }

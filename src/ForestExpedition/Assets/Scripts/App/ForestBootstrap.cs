@@ -6,6 +6,7 @@ using ForestExpedition.UI;
 using ForestExpedition.World;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
+using LightLayerMask = UnityEngine.Rendering.HighDefinition.RenderingLayerMask;
 
 namespace ForestExpedition
 {
@@ -93,8 +94,22 @@ namespace ForestExpedition
             ForestAtmosphere.Create(cameraView, playerObject.transform);
             if (explorer.Flashlight != null)
             {
+                var cameraData = cameraView.GetComponent<HDAdditionalCameraData>();
+                cameraData.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.LightLayers, true);
+                cameraData.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.LightLayers] = true;
+                // HDRP uses rendering layers for deferred lighting and shadow casters;
+                // a GameObject culling mask does not exclude the first-person mesh here.
+                foreach (var renderer in playerObject.GetComponentsInChildren<Renderer>(true))
+                    renderer.renderingLayerMask = ExplorerBody.RenderingLayer;
+                foreach (var worldLight in FindObjectsByType<HDAdditionalLightData>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    worldLight.SetLightLayer(LightLayerMask.Everything, LightLayerMask.Everything);
                 var lightData = explorer.Flashlight.gameObject.AddComponent<HDAdditionalLightData>();
-                lightData.volumetricDimmer = 0.3f;
+                lightData.SetLightLayer(LightLayerMask.RenderingLayer1, LightLayerMask.RenderingLayer1);
+                explorer.Flashlight.cullingMask = ~0;
+                lightData.volumetricDimmer = 0.15f;
+                explorer.Flashlight.enabled = Array.IndexOf(launchArgs, "--flashlight") >= 0;
+                Debug.Log("FOREST_FLASHLIGHT intensityCd=" + explorer.Flashlight.intensity
+                    + " worldLayer=1 playerLayer=" + ExplorerBody.RenderingLayer + " frameLightLayers=true");
             }
             world = new GameObject("Streamed forest").AddComponent<ForestWorld>();
             world.Initialize(worldSettings, assets, playerObject.transform, cameraView);
@@ -109,6 +124,7 @@ namespace ForestExpedition
             var effects = gameObject.AddComponent<WorldImpactEffects>();
             effects.Initialize(assets.RippleMaterial, world);
             explorer.Impact += effects.PlayImpact;
+            world.Impact += effects.PlayImpact;
             explorer.Footstep += effects.PlayFootstep;
             world.OriginShifted += effects.ShiftOrigin;
             var looseObjects = new GameObject("Loose forest objects").AddComponent<LooseForestObjects>();
@@ -116,7 +132,8 @@ namespace ForestExpedition
             var wildlife = new GameObject("Local wildlife").AddComponent<WildlifePopulation>();
             wildlife.Initialize(assets, world, explorer);
             explorer.NoiseEmitted += wildlife.Startle;
-            gameObject.AddComponent<LeafLitter>().Initialize(world, explorer, assets.BarkMaterial);
+            world.NoiseEmitted += wildlife.Startle;
+            gameObject.AddComponent<LeafLitter>().Initialize(world, explorer, assets.BirchLeafMaterial);
             gameObject.AddComponent<ForestWeather>().Initialize(cameraView, explorer, world, assets.RippleMaterial);
             if (selectedView == "underwater")
             {
@@ -126,7 +143,9 @@ namespace ForestExpedition
             if (selectedView == "body") explorer.SetViewAngles(heading, 78);
             if (selectedView == "rifle") explorer.SelectWeapon(true);
             Debug.Log("FOREST_STARTED seed=" + worldSettings.Seed + " graphics=" + SystemInfo.graphicsDeviceName);
-            if (EcologySmokeTest.IsRequested)
+            if (BallisticSmokeTest.IsRequested)
+                gameObject.AddComponent<BallisticSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (EcologySmokeTest.IsRequested)
                 gameObject.AddComponent<EcologySmokeTest>().Initialize(world, explorer, cameraView);
             else if (ExplorerSmokeTest.IsRequested)
                 gameObject.AddComponent<ExplorerSmokeTest>().Initialize(world, explorer, cameraView);

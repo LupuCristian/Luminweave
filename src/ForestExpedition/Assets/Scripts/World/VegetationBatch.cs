@@ -108,7 +108,8 @@ namespace ForestExpedition.World
                         if (distanceSquared > drawDistance * drawDistance || distanceSquared < minimumDistance * minimumDistance) continue;
                         if (swayDegrees > 0)
                         {
-                            float sway = Mathf.Sin(Time.time * 1.3f + group.Local[i].m03 * 0.21f + group.Local[i].m23 * 0.17f) * swayDegrees;
+                            float windStrength = 0.55f + ForestExpedition.Rendering.ForestWeather.GustStrength * 1.45f;
+                            float sway = Mathf.Sin(Time.time * 1.3f + group.Local[i].m03 * 0.21f + group.Local[i].m23 * 0.17f) * swayDegrees * windStrength;
                             Vector2 bend = Vector2.zero;
                             // Ground plants yield under the explorer and recover gradually after contact.
                             if (swayDegrees > 0.5f && distanceSquared < 1.7f * 1.7f && eye.y - matrix.m13 < 2.4f)

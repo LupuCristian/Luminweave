@@ -2,13 +2,17 @@ using UnityEngine;
 
 namespace ForestExpedition.Player
 {
-    /// <summary>Distance-based footfalls with self-contained, synthesized ground and water sounds.</summary>
+    /// <summary>Alternating footfalls with recorded surface and clothing layers; water retains synthesized splashes.</summary>
     internal sealed class ExplorerFootsteps : MonoBehaviour
     {
         private const int SampleRate = 24000;
         private readonly AudioClip[] groundClips = new AudioClip[4];
         private readonly AudioClip[] waterClips = new AudioClip[4];
+        private readonly AudioClip[] woodClips = new AudioClip[3];
+        private readonly AudioClip[] clothClips = new AudioClip[4];
+        private AudioClip stoneClip, gravelClip, mudClip;
         private AudioSource source;
+        private AudioSource clothing;
         private float distanceSinceStep;
         private int stepIndex;
         private bool wasGrounded;
@@ -22,40 +26,108 @@ namespace ForestExpedition.Player
             source.maxDistance = 8;
             source.rolloffMode = AudioRolloffMode.Linear;
             source.dopplerLevel = 0;
+            clothing = gameObject.AddComponent<AudioSource>();
+            clothing.playOnAwake = false;
+            clothing.spatialBlend = 0;
             for (var i = 0; i < groundClips.Length; i++)
             {
-                groundClips[i] = CreateFootfall(false, i);
+                groundClips[i] = Recording("leaves0" + (i % 2 + 1));
+                clothClips[i] = Recording("cloth0" + (i + 1));
                 waterClips[i] = CreateFootfall(true, i);
             }
+            for (int i = 0; i < woodClips.Length; i++) woodClips[i] = Recording("wood0" + (i + 1));
+            stoneClip = Recording("stone01"); gravelClip = Recording("gravel"); mudClip = Recording("mud02");
         }
 
-        public void Tick(float distance, bool grounded, bool sprinting, bool crouching, bool water)
+        public bool Tick(float distance, bool grounded, bool sprinting, bool crouching, bool water, bool swimming)
         {
-            if (!grounded)
+            if (!grounded && !swimming)
             {
                 wasGrounded = false;
                 distanceSinceStep = 0;
-                return;
+                return false;
             }
 
             distanceSinceStep += distance;
-            var stride = crouching ? 1.15f : sprinting ? 1.9f : 1.65f;
+            var stride = swimming ? 1.1f : crouching ? 0.55f : sprinting ? 1.12f : 0.8f;
+            bool played = false;
             if (!wasGrounded || distanceSinceStep >= stride)
             {
                 if (distance > 0.002f || !wasGrounded)
                 {
-                    source.pitch = 0.95f + (stepIndex % 4) * 0.035f;
-                    source.PlayOneShot((water ? waterClips : groundClips)[stepIndex++ % 4],
-                        crouching ? 0.11f : sprinting ? 0.29f : 0.19f);
+                    source.panStereo = stepIndex % 2 == 0 ? -0.075f : 0.075f;
+                    source.pitch = 0.94f + (stepIndex * 7 % 11) * 0.012f;
+                    source.PlayOneShot(water ? waterClips[stepIndex % 4] : SurfaceClip(),
+                        crouching ? 0.12f : sprinting ? 0.46f : 0.31f);
+                    if (!swimming) clothing.PlayOneShot(clothClips[stepIndex % 4], crouching ? 0.035f : sprinting ? 0.12f : 0.065f);
+                    stepIndex++;
+                    played = true;
                 }
                 distanceSinceStep = 0;
             }
             wasGrounded = true;
+            return played;
+        }
+
+        private AudioClip SurfaceClip()
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.4f, Vector3.down, out var hit, 1.2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                string surface = hit.collider.name.ToLowerInvariant();
+                if (surface.Contains("rock") || surface.Contains("stone")) return stoneClip;
+                if (surface.Contains("log") || surface.Contains("tree") || surface.Contains("branch")
+                    || surface.Contains("bark") || surface.Contains("wood")) return woodClips[stepIndex % 3];
+                if (hit.collider is TerrainCollider)
+                {
+                    var terrain = hit.collider.GetComponent<Terrain>();
+                    if (terrain != null)
+                    {
+                        var data = terrain.terrainData;
+                        Vector3 local = hit.point - terrain.transform.position;
+                        int x = Mathf.Clamp((int)(local.x / data.size.x * data.alphamapWidth), 0, data.alphamapWidth - 1);
+                        int z = Mathf.Clamp((int)(local.z / data.size.z * data.alphamapHeight), 0, data.alphamapHeight - 1);
+                        float[,,] weights = data.GetAlphamaps(x, z, 1, 1);
+                        if (weights.GetLength(2) > 2 && weights[0, 0, 2] > 0.45f) return gravelClip;
+                    }
+                    if (hit.point.y < 0.8f) return mudClip;
+                }
+            }
+            return groundClips[stepIndex % 4];
+        }
+
+        public void Land(float speed, bool water)
+        {
+            if (speed < 3) return;
+            wasGrounded = true;
+            distanceSinceStep = 0;
+            source.pitch = 0.82f;
+            source.PlayOneShot(water ? waterClips[stepIndex % 4] : SurfaceClip(), Mathf.Clamp(speed / 14, 0.2f, 0.8f));
+        }
+
+        private static AudioClip Recording(string name)
+        {
+            var original = Resources.Load<AudioClip>("ForestFoley/" + name);
+            if (original == null) { Debug.LogWarning("Missing explorer foley: " + name); return CreateFootfall(false, 0); }
+            original.LoadAudioData();
+            var samples = new float[original.samples * original.channels];
+            if (!original.GetData(samples, 0))
+            {
+                Debug.LogWarning("Could not decode explorer foley: " + name);
+                return CreateFootfall(false, 0);
+            }
+            float peak = 0.001f;
+            foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+            float gain = Mathf.Min(12, 0.65f / peak);
+            for (int i = 0; i < samples.Length; i++) samples[i] *= gain;
+            var clip = AudioClip.Create("Recorded " + name, original.samples, original.channels, original.frequency, false);
+            clip.SetData(samples, 0); return clip;
         }
 
         public void Pause()
         {
             source.Stop();
+            clothing.Stop();
             distanceSinceStep = 0;
         }
 
@@ -88,6 +160,11 @@ namespace ForestExpedition.Player
         {
             foreach (var clip in groundClips) if (clip != null) Destroy(clip);
             foreach (var clip in waterClips) if (clip != null) Destroy(clip);
+            foreach (var clip in woodClips) if (clip != null) Destroy(clip);
+            foreach (var clip in clothClips) if (clip != null) Destroy(clip);
+            if (stoneClip != null) Destroy(stoneClip);
+            if (gravelClip != null) Destroy(gravelClip);
+            if (mudClip != null) Destroy(mudClip);
         }
     }
 }

@@ -47,7 +47,7 @@ namespace ForestExpedition.Editor
                     alphamapResolution = 16, baseMapResolution = 16, size = Vector3.one };
                 AssetDatabase.CreateAsset(data, dataPath);
             }
-            data.terrainLayers = new[] { assets.ForestFloor, assets.Moss, assets.Stone };
+            data.terrainLayers = new[] { assets.ForestFloor, assets.Moss, assets.Stone, assets.ForestLitter };
             EditorUtility.SetDirty(data);
             var placeholder = Terrain.CreateTerrainGameObject(data);
             placeholder.name = "Terrain engine resources (disabled build reference)";
@@ -86,6 +86,7 @@ namespace ForestExpedition.Editor
                 settings.supportWater = true;
                 settings.supportSSR = true;
                 settings.supportSSAO = true;
+                settings.supportLightLayers = true;
                 settings.supportVolumetrics = true;
                 settings.supportVolumetricClouds = true;
                 settings.supportRayTracing = false;
@@ -117,7 +118,7 @@ namespace ForestExpedition.Editor
         {
             PlayerSettings.companyName = "Forest Expedition";
             PlayerSettings.productName = "Forest Expedition";
-            PlayerSettings.bundleVersion = "0.2.0";
+            PlayerSettings.bundleVersion = "0.3.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;

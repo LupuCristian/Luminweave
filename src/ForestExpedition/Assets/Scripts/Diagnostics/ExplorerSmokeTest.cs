@@ -179,6 +179,7 @@ namespace ForestExpedition.Diagnostics
             quitAfterwards = Array.IndexOf(args, "--smoke-test-quit") >= 0;
             initialized = true;
             explorer.Impact += OnImpact;
+            explorer.BallisticImpact += OnImpact;
             world.OriginShifted += OnShift;
             StartCoroutine(RunGuarded());
         }
@@ -350,6 +351,8 @@ namespace ForestExpedition.Diagnostics
             explorer.SelectWeapon(true);
             var reserveBefore = explorer.Rifle.Reserve;
             report.rifle.fired = explorer.Rifle.TryFire();
+            deadline = Time.realtimeSinceStartup + 2;
+            while (targetLife.Health >= 100 && Time.realtimeSinceStartup < deadline) yield return null;
             report.rifle.damage = 100 - targetLife.Health;
             report.rifle.ammunitionAfterShot = explorer.Rifle.Ammunition;
             report.rifle.reloadStarted = explorer.Rifle.BeginReload();
@@ -357,7 +360,7 @@ namespace ForestExpedition.Diagnostics
             while (explorer.Rifle.IsReloading && Time.realtimeSinceStartup < deadline) yield return null;
             report.rifle.ammunitionAfterReload = explorer.Rifle.Ammunition;
             report.rifle.reserveAfterReload = explorer.Rifle.Reserve;
-            report.rifle.passed = report.rifle.fired && Mathf.Abs(report.rifle.damage - 34) < 0.01f
+            report.rifle.passed = report.rifle.fired && report.rifle.damage > 64 && report.rifle.damage <= 65
                 && report.rifle.ammunitionAfterShot == RifleWeapon.MagazineCapacity - 1 && report.rifle.reloadStarted
                 && report.rifle.ammunitionAfterReload == RifleWeapon.MagazineCapacity
                 && report.rifle.reserveAfterReload == reserveBefore - 1;
@@ -400,6 +403,8 @@ namespace ForestExpedition.Diagnostics
             explorer.SelectWeapon(true);
             impactCount = 0;
             var surfaceShot = explorer.Rifle.TryFire();
+            deadline = Time.realtimeSinceStartup + 2;
+            while (impactCount == 0 && Time.realtimeSinceStartup < deadline) yield return null;
             report.diving.rifleWaterSurfaceImpact = surfaceShot && impactCount > 0
                 && Mathf.Abs(lastImpact.y - explorer.WaterSurfaceLevel) < 0.04f;
             explorer.SetViewAngles(surfaceHeading, surfacePitch);
@@ -534,6 +539,7 @@ namespace ForestExpedition.Diagnostics
         {
             ExplorerInput.ClearDiagnosticInput();
             if (explorer != null) explorer.Impact -= OnImpact;
+            if (explorer != null) explorer.BallisticImpact -= OnImpact;
             if (world != null) world.OriginShifted -= OnShift;
             if (contactTarget != null) Destroy(contactTarget);
             if (rebaseProbe != null) Destroy(rebaseProbe.gameObject);

@@ -18,6 +18,7 @@ namespace ForestExpedition.Editor
             Directory.CreateDirectory("Assets/Art/Packed");
             Directory.CreateDirectory("Assets/Resources");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            PrepareSky();
             foreach (string filename in Directory.GetFiles(Textures))
             {
                 if (filename.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
@@ -45,6 +46,7 @@ namespace ForestExpedition.Editor
                     || filename.Contains("explorer_body") || filename.Contains("trail_rifle");
                 importer.materialImportMode = articulated ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
                 importer.importAnimation = false;
+                if (filename.Contains("deer") || filename.Contains("trout")) importer.optimizeGameObjects = false;
                 // Runtime static collision cooks these three shared meshes once; foliage needs no CPU copy.
                 importer.isReadable = filename.Contains("rock_") || filename.Contains("fallen_log");
                 importer.SaveAndReimport();
@@ -72,8 +74,9 @@ namespace ForestExpedition.Editor
             library.TerrainMaterial.EnableKeyword("_NORMALMAP");
             library.TerrainMaterial.EnableKeyword("_MASKMAP");
             EditorUtility.SetDirty(library.TerrainMaterial);
-            library.ForestFloor = Layer("Forest soil", "forest_floor", 3f, Color.white, 0.16f);
-            library.Moss = Layer("Forest moss", "forest_floor", 2.4f, new Color(0.61f, 0.79f, 0.49f), 0.22f);
+            library.ForestFloor = Layer("Forest soil", "forest_floor", 2f, new Color(0.72f, 0.62f, 0.46f), 0.16f);
+            library.Moss = Layer("Forest moss", "forest_floor", 2.2f, new Color(0.7f, 0.85f, 0.62f), 0.22f);
+            library.ForestLitter = Layer("Damp forest litter", "forest_litter", 2.5f, new Color(0.78f, 0.76f, 0.69f), 0.22f);
             // The rock model uses a UV atlas. Terrain must use this separate seamless ground scan.
             library.Stone = Layer("Shore stones", "shore", 3.0f, new Color(0.88f, 0.87f, 0.8f), 0.3f);
             library.RippleMaterial = MaterialAsset("Water disturbance", "HDRP/Unlit");
@@ -85,6 +88,24 @@ namespace ForestExpedition.Editor
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
             Debug.Log("FOREST_ASSETS_READY trees=" + (library.PineA != null && library.PineB != null));
+        }
+
+        private static void PrepareSky()
+        {
+            const string path = "Assets/Resources/ForestSky/overcast_sky.hdr";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) throw new InvalidOperationException("Missing overcast sky HDR source.");
+            importer.textureType = TextureImporterType.Default;
+            importer.textureShape = TextureImporterShape.TextureCube;
+            importer.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+            importer.sRGBTexture = false;
+            importer.mipmapEnabled = true;
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.isReadable = false;
+            importer.SaveAndReimport();
+            if (AssetDatabase.LoadAssetAtPath<Cubemap>(path) == null)
+                throw new InvalidOperationException("Overcast sky did not import as an HDR cubemap.");
         }
 
         private static Material Lit(string name, string texture, bool cutout, Color tint, float smoothness)
@@ -184,9 +205,9 @@ namespace ForestExpedition.Editor
         private static void PrepareWildlife(ForestAssets library)
         {
             string[] names = { "TroutSkin", "TroutFin", "RavenFeather", "RavenBeak", "DeerFur", "DeerDark", "DeerPale",
-                "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood" };
+                "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood", "DeerCoat", "DeerFace", "RiverFish" };
             string[] textures = { "trout_skin", "trout_fin", "raven_feather", "raven_beak", "deer_fur", "deer_dark", "deer_pale",
-                "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood" };
+                "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood", "deer_coat", "deer_face", "river_fish" };
             library.WildlifeMaterials = new Material[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
@@ -194,11 +215,31 @@ namespace ForestExpedition.Editor
                 Material material = Lit(names[i], textures[i], false, Color.white, glossy ? 0.8f : 0.38f);
                 material.SetFloat("_SmoothnessRemapMin", glossy ? 0.45f : 0.08f);
                 material.SetFloat("_SmoothnessRemapMax", glossy ? 0.96f : 0.67f);
+                if (names[i] == "DeerCoat" || names[i] == "DeerFace")
+                {
+                    material.SetFloat("_SmoothnessRemapMin", 0.04f);
+                    material.SetFloat("_SmoothnessRemapMax", 0.38f);
+                    material.SetFloat("_NormalScale", 0.45f);
+                }
                 if (names[i] == "RifleMetal")
                 {
                     material.SetFloat("_Metallic", 0.85f);
                     material.SetFloat("_MetallicRemapMin", 0.85f);
                     material.SetFloat("_MetallicRemapMax", 0.85f);
+                }
+                if (names[i] == "RiverFish")
+                {
+                    // Preserve source surface response and render both sides of the thin, opaque fins.
+                    material.SetTexture("_MaskMap", Texture("river_fish_mask"));
+                    material.SetFloat("_SmoothnessRemapMin", 0);
+                    material.SetFloat("_SmoothnessRemapMax", 1);
+                    material.SetFloat("_MetallicRemapMin", 0);
+                    material.SetFloat("_MetallicRemapMax", 1);
+                    material.SetFloat("_NormalScale", 1);
+                    material.SetFloat("_DoubleSidedEnable", 1);
+                    material.SetFloat("_DoubleSidedNormalMode", 1);
+                    material.SetFloat("_CullMode", 0);
+                    material.SetFloat("_CullModeForward", 0);
                 }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);

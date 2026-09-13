@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using ForestExpedition.Player;
+using ForestExpedition.Rendering;
 using ForestExpedition.World;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -18,10 +19,11 @@ namespace ForestExpedition.Diagnostics
         {
             public string status = "warming";
             public string utc, graphicsDevice, graphicsApi, error;
-            public bool passed, positionRestored, pauseRestored, performancePassed, memoryBudgetPassed;
+            public bool passed, positionRestored, pauseRestored, weaponSelectionRestored, performancePassed, memoryBudgetPassed;
             public float requestedSeconds, elapsedSeconds, averageFps, minimumFps, p95FrameMilliseconds;
             public float walkedMeters, underwaterSeconds, sprintingSeconds, finalHealth, finalStamina, finalBreath;
             public int sampledFrames, chunkTransitions, rebases, diagnosticTeleports, peakChunks, managedErrors;
+            public int shotsFired, peakProjectiles, lightningEvents, thunderEvents;
             public long peakUnityAllocatedBytes, peakManagedBytes;
             public float minimumAverageFps = 45, maximumP95FrameMilliseconds = 50;
             public long maximumUnityAllocatedBytes = 6L * 1024 * 1024 * 1024;
@@ -82,6 +84,7 @@ namespace ForestExpedition.Diagnostics
             float heading = explorer.transform.eulerAngles.y;
             float inclination = Mathf.DeltaAngle(0, cameraView.transform.localEulerAngles.x);
             bool paused = explorer.IsPaused;
+            bool rifleSelected = explorer.RifleSelected;
             WriteReport();
             IEnumerator traversal = Traverse();
             while (true)
@@ -95,6 +98,7 @@ namespace ForestExpedition.Diagnostics
             (traversal as IDisposable)?.Dispose();
             ExplorerInput.ClearDiagnosticInput();
             explorer.SetPaused(true);
+            explorer.SelectWeapon(rifleSelected);
             try
             {
                 var destination = new Vector3((float)(initialX - world.OriginX), initialPosition.y, (float)(initialZ - world.OriginZ));
@@ -113,9 +117,12 @@ namespace ForestExpedition.Diagnostics
             report.positionRestored = report.restorationErrorMeters < 0.04;
             explorer.SetPaused(paused);
             report.pauseRestored = explorer.IsPaused == paused;
+            report.weaponSelectionRestored = explorer.RifleSelected == rifleSelected;
             report.finalHealth = explorer.Vitals.Health;
             report.finalStamina = explorer.Vitals.Stamina;
             report.finalBreath = explorer.Vitals.Breath;
+            var storm = FindFirstObjectByType<DistantStorm>();
+            if (storm != null) { report.lightningEvents = storm.LightningCount; report.thunderEvents = storm.ThunderCount; }
             UpdateTimingSummary();
             report.performancePassed = report.averageFps >= report.minimumAverageFps
                 && report.p95FrameMilliseconds <= report.maximumP95FrameMilliseconds;
@@ -124,7 +131,8 @@ namespace ForestExpedition.Diagnostics
             report.passed = string.IsNullOrEmpty(report.error) && errors.Count == 0
                 && report.elapsedSeconds >= report.requestedSeconds - 0.1f && report.walkedMeters > 100
                 && report.underwaterSeconds > 1 && report.chunkTransitions >= 2 && report.rebases > 0
-                && report.peakChunks <= 81 && report.positionRestored && report.pauseRestored && explorer.Vitals.IsAlive
+                && report.peakChunks <= 81 && report.positionRestored && report.pauseRestored && report.weaponSelectionRestored && explorer.Vitals.IsAlive
+                && report.shotsFired >= 6 && report.peakProjectiles > 0
                 && report.performancePassed && report.memoryBudgetPassed;
             report.status = report.passed ? "passed" : "failed";
             WriteReport();
@@ -142,6 +150,7 @@ namespace ForestExpedition.Diagnostics
             if (!world.IsReady || world.PendingChunks > 0) throw new InvalidOperationException("Initial streaming failed to settle.");
             for (int i = 0; i < 120; i++) yield return null;
             explorer.SetPaused(false);
+            explorer.SelectWeapon(true);
             previousX = explorer.transform.position.x + world.OriginX;
             previousZ = explorer.transform.position.z + world.OriginZ;
             previousChunkX = WorldSampler.ChunkIndex(previousX, 96);
@@ -149,6 +158,8 @@ namespace ForestExpedition.Diagnostics
             float startedAt = Time.realtimeSinceStartup;
             float nextMemorySample = startedAt;
             float nextCheckpoint = startedAt + 10;
+            float nextBurst = startedAt + 5, nextShot = startedAt;
+            int burstRemaining = 0;
             bool rebased = false;
             report.status = "running";
             while (Time.realtimeSinceStartup - startedAt < report.requestedSeconds)
@@ -173,10 +184,23 @@ namespace ForestExpedition.Diagnostics
                 }
 
                 bool riverPhase = phase >= 0.35f && phase < 0.64f;
-                bool descend = riverPhase && phase > 0.46f && phase < 0.54f;
-                bool ascend = riverPhase && phase >= 0.54f;
+                float diveStart = report.requestedSeconds * 0.46f;
+                float diveEnd = Mathf.Min(report.requestedSeconds * 0.54f, diveStart + 24);
+                bool descend = riverPhase && elapsed > diveStart && elapsed < diveEnd;
+                bool ascend = riverPhase && elapsed >= diveEnd;
                 bool sprint = !riverPhase && (int)(elapsed / 7) % 2 == 0;
                 Steer(elapsed, riverPhase, sprint, descend, ascend);
+                if (!riverPhase && Time.realtimeSinceStartup >= nextBurst)
+                {
+                    burstRemaining = 3;
+                    nextBurst = Time.realtimeSinceStartup + 16;
+                }
+                if (!riverPhase && burstRemaining > 0 && Time.realtimeSinceStartup >= nextShot)
+                {
+                    if (explorer.Rifle.Ammunition == 0) explorer.Rifle.BeginReload();
+                    if (explorer.Rifle.TryFire()) { report.shotsFired++; burstRemaining--; }
+                    nextShot = Time.realtimeSinceStartup + 0.17f;
+                }
                 yield return null;
                 MeasureFrame();
                 report.elapsedSeconds = Time.realtimeSinceStartup - startedAt;
@@ -225,6 +249,7 @@ namespace ForestExpedition.Diagnostics
             frameTimes.Add(delta);
             report.sampledFrames++;
             report.peakChunks = Mathf.Max(report.peakChunks, world.LoadedChunks);
+            report.peakProjectiles = Mathf.Max(report.peakProjectiles, explorer.Rifle.Projectiles.ActiveCount);
             if (explorer.IsUnderwater) report.underwaterSeconds += delta;
             if (explorer.IsSprinting && explorer.WorldSpeed > 1) report.sprintingSeconds += delta;
             double absoluteX = explorer.transform.position.x + world.OriginX;

@@ -10,6 +10,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/WorldSampler.cs" Link="WorldSampler.cs" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/ExplorerVitals.cs" Link="ExplorerVitals.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/BallisticMotion.cs" Link="BallisticMotion.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/WildlifeAwareness.cs" Link="WildlifeAwareness.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

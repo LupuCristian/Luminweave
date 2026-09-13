@@ -42,6 +42,16 @@ namespace ForestExpedition.World
         public double OriginX { get { return originX; } }
         public double OriginZ { get { return originZ; } }
         public event Action<Vector3> OriginShifted;
+        public event Action<Vector3, float> NoiseEmitted;
+        public event Action<Vector3, Vector3> Impact;
+
+        public void ReportImpact(Vector3 point, Vector3 normal, float noiseRadius)
+        {
+            Impact?.Invoke(point, normal);
+            NoiseEmitted?.Invoke(point, noiseRadius);
+        }
+
+        public void EmitNoise(Vector3 point, float radius) { NoiseEmitted?.Invoke(point, radius); }
 
         public void Initialize(WorldSettings configuration, ForestAssets library, Transform player, Camera camera)
         {

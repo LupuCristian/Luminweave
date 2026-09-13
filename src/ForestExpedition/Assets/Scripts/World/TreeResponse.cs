@@ -20,9 +20,10 @@ namespace ForestExpedition.World
             float size, bool broadleaf)
         {
             assets = library; model = treeModel; localRoot = root; rotation = orientation; scale = size;
-            height = broadleaf ? 8.5f : 14;
+            height = library.ModelHeight(treeModel);
             var life = gameObject.AddComponent<LivingEntity>();
-            life.Initialize(broadleaf ? "Broadleaf tree" : "Pine tree", broadleaf ? 240 : 360);
+            life.Initialize(size < 0.45f ? "Young pine" : broadleaf ? "Broadleaf tree" : "Pine tree",
+                (broadleaf ? 240 : 360) * Mathf.Clamp(size, 0.2f, 1.4f));
             life.Died += Fall;
         }
 
@@ -86,6 +87,7 @@ namespace ForestExpedition.World
             roots.projectionDistance = 0.015f;
             roots.projectionAngle = 2;
             roots.enablePreprocessing = false;
+            node.AddComponent<TreeFallEffects>().Initialize(GetComponentInParent<ForestWorld>());
             body.AddForceAtPosition(fall * body.mass * 0.85f, node.transform.position + Vector3.up * fullHeight * 0.75f, ForceMode.Impulse);
         }
     }

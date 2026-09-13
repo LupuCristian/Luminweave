@@ -33,9 +33,9 @@ namespace ForestExpedition.World
             var heights = sampler.SampleChunk(Coordinate.x, Coordinate.y, settings.ChunkSize,
                 resolution, settings.TerrainBase, settings.TerrainHeight);
             data.SetHeights(0, 0, heights);
-            data.terrainLayers = new[] { assets.ForestFloor, assets.Moss, assets.Stone };
+            data.terrainLayers = new[] { assets.ForestFloor, assets.Moss, assets.Stone, assets.ForestLitter };
             int textureResolution = settings.TextureResolution;
-            var weights = new float[textureResolution, textureResolution, 3];
+            var weights = new float[textureResolution, textureResolution, 4];
             for (int z = 0; z < textureResolution; z++)
                 for (int x = 0; x < textureResolution; x++)
                 {
@@ -44,10 +44,14 @@ namespace ForestExpedition.World
                     float h = sampler.Height(wx, wz);
                     float stone = Mathf.Clamp01((sampler.Slope(wx, wz) - 0.65f) * 1.4f);
                     stone = Mathf.Max(stone, Mathf.Clamp01((0.9f - h) * 0.65f));
-                    float moss = Mathf.Clamp01((float)sampler.Noise(wx * 0.053, wz * 0.053, 801) * 1.4f - 0.35f) * (1 - stone);
-                    weights[z, x, 0] = 1 - stone - moss;
+                    float moss = Mathf.Clamp01((float)sampler.Noise(wx * 0.053, wz * 0.053, 801) * 1.4f - 0.35f) * (1 - stone) * 0.12f;
+                    float cover = Mathf.SmoothStep(0, 1, Mathf.Clamp01((float)sampler.Noise(wx * 0.047, wz * 0.047, 809) * 3.5f - 0.85f
+                        + (sampler.ForestDensity(wx, wz) - 0.42f) * 0.45f));
+                    float litter = (1 - stone - moss) * cover;
+                    weights[z, x, 0] = 1 - stone - moss - litter;
                     weights[z, x, 1] = moss;
                     weights[z, x, 2] = stone;
+                    weights[z, x, 3] = litter;
                 }
             data.SetAlphamaps(0, 0, weights);
             GameObject ground = Terrain.CreateTerrainGameObject(data);
@@ -96,19 +100,28 @@ namespace ForestExpedition.World
                     float species = sampler.Random01(gx, gz, 211);
                     bool broadleaf = assets.Birch != null && species < 0.24f;
                     (broadleaf ? birch : species < 0.64f ? pineA : pineB).Add(Matrix4x4.TRS(point, rotation, Vector3.one * scale));
-                    GameObject trunk = new GameObject("Tree trunk");
-                    trunk.transform.SetParent(transform, false);
-                    trunk.transform.localPosition = point;
-                    CapsuleCollider collider = trunk.AddComponent<CapsuleCollider>();
-                    collider.radius = 0.25f * scale;
-                    collider.height = (broadleaf ? 6f : 13f) * scale;
-                    collider.center = Vector3.up * collider.height * 0.5f;
-                    var response = trunk.AddComponent<TreeResponse>();
-                    response.Initialize(assets, broadleaf ? assets.Birch : species < 0.64f ? assets.PineA : assets.PineB,
-                        point, rotation, scale, broadleaf);
-                    treeResponses.Add(response);
-                    TreeCount++;
+                    AddTreeResponse(broadleaf ? assets.Birch : species < 0.64f ? assets.PineA : assets.PineB,
+                        point, rotation, scale, broadleaf, assets, treeResponses);
                 }
+
+            // Young trees break up the uniform mature canopy and retain the same damage/physics contract.
+            for (int i = 0; i < 18; i++)
+            {
+                int gx = Coordinate.x * 31 + i, gz = Coordinate.y * 37 - i;
+                double wx = baseX + sampler.Random01(gx, gz, 227) * settings.ChunkSize;
+                double wz = baseZ + sampler.Random01(gx, gz, 229) * settings.ChunkSize;
+                float h = sampler.Height(wx, wz);
+                if (h < 1.2f || sampler.Slope(wx, wz) > 0.55f) continue;
+                Vector3 point = new Vector3((float)(wx - baseX), h - 0.04f, (float)(wz - baseZ));
+                bool crowded = false;
+                foreach (TreeResponse established in treeResponses)
+                    if ((established.transform.localPosition - point).sqrMagnitude < 1.8f * 1.8f) { crowded = true; break; }
+                if (crowded) continue;
+                float size = 0.19f + sampler.Random01(gx, gz, 233) * 0.18f;
+                Quaternion orientation = Quaternion.Euler(0, sampler.Random01(gx, gz, 239) * 360, 0);
+                pineA.Add(Matrix4x4.TRS(point, orientation, Vector3.one * size));
+                AddTreeResponse(assets.PineA, point, orientation, size, false, assets, treeResponses);
+            }
 
             for (int i = 0; i < 32; i++)
             {
@@ -167,7 +180,7 @@ namespace ForestExpedition.World
                         }
                         continue;
                     }
-                    for (int tuft = 0; tuft < 6; tuft++)
+                    for (int tuft = 0; tuft < 9; tuft++)
                     {
                         uint salt = (uint)(907 + tuft * 23);
                         float angle = sampler.Random01(gx, gz, salt) * Mathf.PI * 2;
@@ -201,7 +214,7 @@ namespace ForestExpedition.World
             understory.Add(assets.Fern, ferns, assets, assets.FernMaterial, true);
             understory.Add(assets.Grass, grass, assets, assets.GrassMaterial, false);
             var nearbyPlants = gameObject.AddComponent<VegetationBatch>();
-            nearbyPlants.Initialize(camera, 48, settings.ChunkSize, 0, true, 2.2f);
+            nearbyPlants.Initialize(camera, 65, settings.ChunkSize, 0, true, 2.2f);
             nearbyPlants.Add(assets.Grass, closeGrass, assets, assets.GrassMaterial, false);
 
             if (assets.FallenLog != null)
@@ -220,6 +233,22 @@ namespace ForestExpedition.World
                 }
                 stones.Add(assets.FallenLog, logs, assets, assets.BarkMaterial, true);
             }
+        }
+
+        private void AddTreeResponse(GameObject model, Vector3 point, Quaternion orientation, float size,
+            bool broadleaf, ForestAssets assets, List<TreeResponse> responses)
+        {
+            var trunk = new GameObject(size < 0.45f ? "Young tree trunk" : "Tree trunk");
+            trunk.transform.SetParent(transform, false);
+            trunk.transform.localPosition = point;
+            var collider = trunk.AddComponent<CapsuleCollider>();
+            collider.radius = 0.25f * size;
+            collider.height = assets.ModelHeight(model) * size * 0.92f;
+            collider.center = Vector3.up * collider.height * 0.5f;
+            var response = trunk.AddComponent<TreeResponse>();
+            response.Initialize(assets, model, point, orientation, size, broadleaf);
+            responses.Add(response);
+            TreeCount++;
         }
 
         private void AddSolidModel(GameObject model, Matrix4x4 placement, string label)

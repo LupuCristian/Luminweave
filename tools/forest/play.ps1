@@ -3,30 +3,37 @@ param(
     [string] $CapturePath,
     [switch] $QuitAfterCapture,
     [switch] $CaptureUi,
+    [switch] $Flashlight,
     [string] $SmokeReport,
     [switch] $QuitAfterSmokeTest,
+    [string] $BallisticReport,
+    [switch] $QuitAfterBallistic,
     [string] $EcologyReport,
     [switch] $QuitAfterEcology,
     [string] $SoakReport,
     [ValidateRange(90, 600)] [int] $SoakSeconds = 120,
     [switch] $QuitAfterSoak,
-    [ValidateSet('river', 'shore', 'grove', 'underwater', 'body', 'wildlife', 'rifle')]
+    [ValidateSet('river', 'shore', 'grove', 'underwater', 'body', 'wildlife', 'rifle', 'deer', 'raven', 'trout')]
     [string] $View = 'shore',
-    [ValidateRange(7, 16)] [float] $Exposure = 8.2,
-    [ValidateRange(30, 400)] [float] $MistDistance = 105,
-    [ValidateRange(0, 30)] [float] $WaterWind = 8,
+    [ValidateRange(6, 16)] [float] $Exposure = 8,
+    [ValidateRange(30, 400)] [float] $MistDistance = 76,
+    [ValidateRange(0, 30)] [float] $WaterWind = 13,
     [ValidateRange(45, 95)] [float] $FieldOfView = 65,
     [switch] $Clouds = $true,
-    [ValidateRange(3, 85)] [float] $SunElevation = 15,
+    [ValidateRange(1, 85)] [float] $SunElevation = 10,
     [ValidateRange(-180, 180)] [float] $SunAzimuth = -42,
-    [ValidateRange(0, 1)] [float] $Rain = 0.55,
-    [ValidateRange(0, 3000)] [float] $SkyFill = 800,
-    [ValidateRange(0, 8)] [float] $AmbientLight = 2,
+    [ValidateRange(0, 1)] [float] $Rain = 0.85,
+    [ValidateRange(0, 3000)] [float] $SkyFill = 40,
+    [ValidateRange(20, 10000)] [float] $SkyLux = 500,
+    [ValidateRange(0, 8)] [float] $AmbientLight = 1.8,
     [ValidateSet('d3d11', 'd3d12')] [string] $GraphicsApi = 'd3d11'
 )
 
 $ErrorActionPreference = 'Stop'
-if ((@($CapturePath, $SmokeReport, $EcologyReport, $SoakReport) | Where-Object { $_ }).Count -gt 1) {
+if ($View -in @('deer', 'raven', 'trout') -and -not $CapturePath) {
+    throw 'Close wildlife inspection views require -CapturePath; use -View wildlife for ordinary play.'
+}
+if ((@($CapturePath, $SmokeReport, $BallisticReport, $EcologyReport, $SoakReport) | Where-Object { $_ }).Count -gt 1) {
     throw 'Run visual capture, smoke checks and sustained traversal separately.'
 }
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
@@ -52,7 +59,9 @@ $arguments += ' --water-wind ' + $WaterWind.ToString($culture)
 $arguments += ' --fov ' + $FieldOfView.ToString($culture)
 $arguments += ' --rain ' + $Rain.ToString($culture)
 $arguments += ' --sky-fill ' + $SkyFill.ToString($culture) + ' --ambient-light ' + $AmbientLight.ToString($culture)
+$arguments += ' --sky-lux ' + $SkyLux.ToString($culture)
 if (-not $Clouds) { $arguments += ' --clear-sky' }
+if ($Flashlight) { $arguments += ' --flashlight' }
 $arguments += ' --sun-elevation ' + $SunElevation.ToString($culture) + ' --sun-azimuth ' + $SunAzimuth.ToString($culture)
 if ($CapturePath) {
     $resolvedCapture = [System.IO.Path]::GetFullPath($CapturePath)
@@ -67,6 +76,10 @@ if ($SmokeReport) {
 if ($EcologyReport) {
     $arguments += ' --ecology-report "' + [System.IO.Path]::GetFullPath($EcologyReport) + '"'
     if ($QuitAfterEcology) { $arguments += ' --quit-after-ecology' }
+}
+if ($BallisticReport) {
+    $arguments += ' --ballistic-test "' + [System.IO.Path]::GetFullPath($BallisticReport) + '"'
+    if ($QuitAfterBallistic) { $arguments += ' --ballistic-test-quit' }
 }
 if ($SoakReport) {
     $arguments += ' --soak-report "' + [System.IO.Path]::GetFullPath($SoakReport) + '" --soak-seconds ' + $SoakSeconds

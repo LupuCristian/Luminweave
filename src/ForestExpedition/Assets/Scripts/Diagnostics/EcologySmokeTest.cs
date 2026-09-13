@@ -43,6 +43,24 @@ namespace ForestExpedition.Diagnostics
         }
 
         [Serializable]
+        private sealed class LandHabitatResult
+        {
+            public bool passed;
+            public int samples;
+            public int violations;
+            public float minimumGroundClearance = float.MaxValue;
+            public float maximumGroundClearance = float.MinValue;
+            public Vector3 firstViolation;
+            public int plantedHoofSamples;
+            public int plantedHoofViolations;
+            public float maximumPlantedHoofClearance;
+            public float minimumPlantedHoofClearance = float.MaxValue;
+            public Vector3 firstHoofViolation;
+            public string firstHoofActor, firstHoofActivity;
+            public WildlifeRig.FootContact firstHoofContact, maximumHoofContact;
+        }
+
+        [Serializable]
         private sealed class BodyResult
         {
             public bool passed;
@@ -50,6 +68,12 @@ namespace ForestExpedition.Diagnostics
             public bool dynamic;
             public bool gravity;
             public int activeCapsules;
+            public int activeContactShapes;
+            public int dynamicSegments;
+            public int anatomicalJoints;
+            public float finalSpeed;
+            public float finalAngularSpeed;
+            public float lastSecondDisplacement;
             public bool controllerDisabled;
             public Vector3 before;
             public Vector3 after;
@@ -109,6 +133,7 @@ namespace ForestExpedition.Diagnostics
             public bool pauseRestored;
             public PopulationResult population = new PopulationResult();
             public HabitatResult fishHabitat = new HabitatResult();
+            public LandHabitatResult deerHabitat = new LandHabitatResult();
             public EscapeResult deerEscape = new EscapeResult();
             public EscapeResult birdEscape = new EscapeResult();
             public BodyResult deerRemains = new BodyResult();
@@ -116,6 +141,7 @@ namespace ForestExpedition.Diagnostics
         }
 
         private readonly List<WildlifeActor> fish = new List<WildlifeActor>();
+        private readonly List<WildlifeActor> deerHerd = new List<WildlifeActor>();
         private ForestWorld world;
         private FirstPersonExplorer explorer;
         private Report report;
@@ -167,7 +193,9 @@ namespace ForestExpedition.Diagnostics
             report.pauseRestored = explorer.IsPaused == initialPause;
             report.elapsedSeconds = Time.realtimeSinceStartup - started;
             report.fishHabitat.passed = report.fishHabitat.samples >= 240 && report.fishHabitat.violations == 0;
-            report.passed = report.population.passed && report.fishHabitat.passed
+            report.deerHabitat.passed = report.deerHabitat.samples >= 100 && report.deerHabitat.violations == 0
+                && report.deerHabitat.plantedHoofSamples >= 200 && report.deerHabitat.plantedHoofViolations == 0;
+            report.passed = report.population.passed && report.fishHabitat.passed && report.deerHabitat.passed
                 && report.deerEscape.passed && report.birdEscape.passed && report.deerRemains.passed
                 && report.fallingTree.passed && report.pauseRestored && string.IsNullOrEmpty(report.error);
             Finish();
@@ -186,7 +214,7 @@ namespace ForestExpedition.Diagnostics
                 report.population.living++;
                 if (actor.Kind == WildlifeKind.Trout) { fish.Add(actor); report.population.fish++; }
                 else if (actor.Kind == WildlifeKind.Raven) report.population.birds++;
-                else report.population.deer++;
+                else { deerHerd.Add(actor); report.population.deer++; }
             }
             report.population.passed = report.population.fish == 24 && report.population.birds == 7
                 && report.population.deer == 4 && report.population.living == 35;
@@ -254,8 +282,15 @@ namespace ForestExpedition.Diagnostics
             }
 
             deadline = Time.realtimeSinceStartup + 6f;
+            Vector3 settledStart = deerBody.position;
+            bool settlingMeasured = false;
             while (Time.realtimeSinceStartup < deadline)
             {
+                if (!settlingMeasured && Time.realtimeSinceStartup > deadline - 1f)
+                {
+                    settledStart = deerBody.position;
+                    settlingMeasured = true;
+                }
                 SampleFish();
                 report.deerRemains.maximumDisplacement = Mathf.Max(report.deerRemains.maximumDisplacement,
                     Vector3.Distance(report.deerRemains.before, deerBody.position));
@@ -280,8 +315,18 @@ namespace ForestExpedition.Diagnostics
             corpse.controllerDisabled = controller != null && !controller.enabled;
             foreach (CapsuleCollider capsule in deer.GetComponents<CapsuleCollider>())
                 if (capsule.enabled) corpse.activeCapsules++;
+            foreach (Collider contact in deer.GetComponentsInChildren<Collider>())
+                if (contact.enabled && !(contact is CharacterController)) corpse.activeContactShapes++;
+            foreach (Rigidbody segment in deer.GetComponentsInChildren<Rigidbody>())
+                if (!segment.isKinematic && segment.useGravity) corpse.dynamicSegments++;
+            corpse.anatomicalJoints = deer.GetComponentsInChildren<ConfigurableJoint>().Length;
+            corpse.finalSpeed = deerBody.linearVelocity.magnitude;
+            corpse.finalAngularSpeed = deerBody.angularVelocity.magnitude;
+            corpse.lastSecondDisplacement = Vector3.Distance(settledStart, deerBody.position);
             corpse.passed = corpse.dead && corpse.dynamic && corpse.gravity && corpse.controllerDisabled
-                && corpse.activeCapsules == 1 && corpse.maximumDisplacement > 0.15f && corpse.maximumRotationDegrees > 3;
+                && corpse.activeCapsules == 1 && corpse.activeContactShapes >= 10 && corpse.dynamicSegments >= 9
+                && corpse.anatomicalJoints >= 8 && corpse.maximumDisplacement > 0.15f && corpse.maximumRotationDegrees > 3
+                && corpse.maximumDisplacement < 10 && corpse.finalSpeed < 0.65f && corpse.lastSecondDisplacement < 0.75f;
 
             TreeResult fall = report.fallingTree;
             fall.felled = tree.IsFelled && !treeLife.IsAlive;
@@ -320,6 +365,39 @@ namespace ForestExpedition.Diagnostics
 
         private void SampleFish()
         {
+            foreach (WildlifeActor deer in deerHerd)
+            {
+                if (deer == null || !deer.Life.IsAlive) continue;
+                Vector3 position = deer.transform.position;
+                float clearance = position.y - world.HeightAt(position);
+                LandHabitatResult habitat = report.deerHabitat;
+                habitat.samples++;
+                habitat.minimumGroundClearance = Mathf.Min(habitat.minimumGroundClearance, clearance);
+                habitat.maximumGroundClearance = Mathf.Max(habitat.maximumGroundClearance, clearance);
+                for (int foot = 0; foot < 4; foot++)
+                {
+                    if (!deer.TryGetFootContact(foot, out Vector3 sole, out float contact, out bool planted) || !planted) continue;
+                    habitat.plantedHoofSamples++;
+                    if (contact > habitat.maximumPlantedHoofClearance)
+                    {
+                        habitat.maximumPlantedHoofClearance = contact;
+                        habitat.maximumHoofContact = deer.GetFootDiagnostics(foot);
+                    }
+                    habitat.minimumPlantedHoofClearance = Mathf.Min(habitat.minimumPlantedHoofClearance, contact);
+                    if (!float.IsNaN(contact) && !float.IsInfinity(contact) && contact >= -0.055f && contact <= 0.09f) continue;
+                    if (habitat.plantedHoofViolations == 0)
+                    {
+                        habitat.firstHoofViolation = sole;
+                        habitat.firstHoofActor = deer.name;
+                        habitat.firstHoofActivity = deer.Activity.ToString();
+                        habitat.firstHoofContact = deer.GetFootDiagnostics(foot);
+                    }
+                    habitat.plantedHoofViolations++;
+                }
+                if (!float.IsNaN(clearance) && !float.IsInfinity(clearance) && clearance >= -0.15f && clearance < 2.2f) continue;
+                if (habitat.violations == 0) habitat.firstViolation = position;
+                habitat.violations++;
+            }
             foreach (WildlifeActor animal in fish)
             {
                 if (animal == null || !animal.Life.IsAlive) continue;

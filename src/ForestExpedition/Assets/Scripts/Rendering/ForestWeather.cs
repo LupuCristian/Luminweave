@@ -27,9 +27,9 @@ namespace ForestExpedition.Rendering
         private Material ringMaterial;
         private Texture2D rainTexture;
         private Texture2D bubbleTexture;
-        private AudioSource rainAudio;
+        private RecordedAmbientLoop lightRainAudio, heavyRainAudio;
+        private DistantStorm storm;
         private AudioSource immersionAudio;
-        private AudioClip rainClip;
         private AudioClip waterClip;
         private AudioLowPassFilter listenerFilter;
         private Volume immersionVolume;
@@ -42,6 +42,8 @@ namespace ForestExpedition.Rendering
         private bool initialized;
 
         public bool IsUnderwater { get; private set; }
+        public static Vector3 WindVelocity { get; private set; } = new Vector3(3, 0, 1.5f);
+        public static float GustStrength { get; private set; } = 0.35f;
 
         public void Initialize(Camera camera, FirstPersonExplorer player, ForestWorld forest, Material effectMaterial)
         {
@@ -53,7 +55,7 @@ namespace ForestExpedition.Rendering
             intensity = ReadRainIntensity();
             rainTexture = CreateParticleTexture(false);
             bubbleTexture = CreateParticleTexture(true);
-            rainMaterial = CreateEffectMaterial(effectMaterial, "Dusk rain droplets", rainTexture, new Color(0.35f, 0.4f, 0.44f, 0.18f));
+            rainMaterial = CreateEffectMaterial(effectMaterial, "Blue-hour rain droplets", rainTexture, new Color(0.3f, 0.36f, 0.44f, 0.24f));
             bubbleMaterial = CreateEffectMaterial(effectMaterial, "Breath bubbles", bubbleTexture, new Color(0.35f, 0.48f, 0.44f, 0.45f));
             ringMaterial = CreateEffectMaterial(effectMaterial, "Raindrop water rings", null, new Color(0.18f, 0.27f, 0.27f, 0.3f));
             CreateRain();
@@ -61,6 +63,9 @@ namespace ForestExpedition.Rendering
             CreateRings();
             CreateImmersion();
             CreateSound();
+            storm = new GameObject("Distant electrical storm").AddComponent<DistantStorm>();
+            storm.transform.SetParent(transform, false);
+            storm.Initialize(cameraView, world, intensity);
             world.OriginShifted += ShiftOrigin;
             initialized = true;
         }
@@ -193,25 +198,29 @@ namespace ForestExpedition.Rendering
 
         private void CreateSound()
         {
-            rainAudio = gameObject.AddComponent<AudioSource>();
-            rainAudio.playOnAwake = false;
-            rainAudio.loop = true;
-            rainAudio.spatialBlend = 0;
-            rainClip = CreateWeatherSound(false);
-            rainAudio.clip = rainClip;
-            rainAudio.volume = 0.22f * intensity;
-            rainAudio.Play();
+            lightRainAudio = CreateRainLoop("Rain on leaves", "rain_light");
+            heavyRainAudio = CreateRainLoop("Gusting sheets of rainfall", "rain_heavy");
             var node = new GameObject("Immersion and breath sound");
             node.transform.SetParent(transform, false);
             immersionAudio = node.AddComponent<AudioSource>();
             immersionAudio.playOnAwake = false;
             immersionAudio.spatialBlend = 0;
-            waterClip = CreateWeatherSound(true);
+            waterClip = CreateImmersionSound();
+        }
+
+        private RecordedAmbientLoop CreateRainLoop(string name, string resource)
+        {
+            var node = new GameObject(name);
+            node.transform.SetParent(transform, false);
+            var loop = node.AddComponent<RecordedAmbientLoop>();
+            loop.Initialize(Resources.Load<AudioClip>("ForestAudio/" + resource), 0);
+            return loop;
         }
 
         private void LateUpdate()
         {
             if (!initialized) return;
+            UpdateGusts();
             Vector3 eye = cameraView.transform.position;
             bool underwater = eye.y < WorldSampler.WaterLevel - (IsUnderwater ? -0.025f : 0.055f)
                 && world.HeightAt(eye) < WorldSampler.WaterLevel - 0.12f;
@@ -228,7 +237,9 @@ namespace ForestExpedition.Rendering
             immersionVolume.weight = immersion;
             rainRenderer.enabled = !IsUnderwater;
             rain.transform.position = eye + Vector3.up * 11f;
-            rainAudio.volume = intensity * (0.2f + Mathf.PerlinNoise(Time.time * 0.08f, 71) * 0.07f) * (1 - immersion * 0.75f);
+            float audibleRain = intensity * (1 - immersion * 0.85f);
+            lightRainAudio.Gain = audibleRain * Mathf.Lerp(0.3f, 0.16f, GustStrength);
+            heavyRainAudio.Gain = audibleRain * Mathf.Lerp(0.06f, 0.28f, GustStrength);
             if (IsUnderwater && !explorer.IsPaused && Time.time >= nextBreath)
             {
                 bubbles.transform.position = eye + cameraView.transform.forward * 0.22f - Vector3.up * 0.13f;
@@ -238,6 +249,21 @@ namespace ForestExpedition.Rendering
                 nextBreath = Time.time + 2.6f + NextFloat();
             }
             UpdateRings(eye);
+        }
+
+        private void UpdateGusts()
+        {
+            float broad = Mathf.PerlinNoise(Time.time * 0.045f, 61.4f);
+            float detail = Mathf.PerlinNoise(Time.time * 0.19f, 16.7f);
+            float target = Mathf.Clamp01((broad * 0.78f + detail * 0.22f - 0.24f) * 1.9f);
+            GustStrength = Mathf.Lerp(GustStrength, target, 1 - Mathf.Exp(-Time.deltaTime * 0.8f));
+            float angle = 0.45f + Mathf.Sin(Time.time * 0.017f) * 0.25f;
+            WindVelocity = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * Mathf.Lerp(2.8f, 9.5f, GustStrength);
+            var velocity = rain.velocityOverLifetime;
+            velocity.x = WindVelocity.x;
+            velocity.z = WindVelocity.z;
+            var emission = rain.emission;
+            emission.rateOverTime = intensity * Mathf.Lerp(1100, 1800, GustStrength);
         }
 
         private void UpdateRings(Vector3 eye)
@@ -312,39 +338,22 @@ namespace ForestExpedition.Rendering
             return texture;
         }
 
-        private static AudioClip CreateWeatherSound(bool water)
+        private static AudioClip CreateImmersionSound()
         {
             const int rate = 24000;
-            int count = water ? rate : rate * 8;
+            const int count = rate;
             var samples = new float[count];
-            var noise = new System.Random(water ? 3721 : 519);
+            var noise = new System.Random(3721);
             float filtered = 0;
             for (int i = 0; i < count; i++)
             {
                 float time = (float)i / rate;
                 float value = (float)noise.NextDouble() * 2 - 1;
-                filtered = Mathf.Lerp(filtered, value, water ? 0.075f : 0.3f);
-                if (water)
-                {
-                    float envelope = Mathf.Min(time * 60, 1) * Mathf.Exp(-time * 5);
-                    samples[i] = (filtered * 0.8f + Mathf.Sin(time * (900 - 440 * time)) * 0.15f) * envelope;
-                }
-                else
-                {
-                    float modulation = 0.77f + 0.13f * Mathf.Sin(time * Mathf.PI * 0.5f);
-                    samples[i] = (filtered * 0.6f + value * 0.12f) * modulation;
-                }
+                filtered = Mathf.Lerp(filtered, value, 0.075f);
+                float envelope = Mathf.Min(time * 60, 1) * Mathf.Exp(-time * 5);
+                samples[i] = (filtered * 0.8f + Mathf.Sin(time * (900 - 440 * time)) * 0.15f) * envelope;
             }
-            if (!water)
-            {
-                const int fade = 256;
-                for (int i = 0; i < fade; i++)
-                {
-                    float mix = (float)i / fade;
-                    samples[count - fade + i] = Mathf.Lerp(samples[count - fade + i], samples[i], mix);
-                }
-            }
-            var clip = AudioClip.Create(water ? "Water immersion" : "Gentle rainfall", count, 1, rate, false);
+            var clip = AudioClip.Create("Water immersion", count, 1, rate, false);
             clip.SetData(samples, 0);
             return clip;
         }
@@ -355,7 +364,7 @@ namespace ForestExpedition.Rendering
             int index = Array.IndexOf(arguments, "--rain");
             return index >= 0 && index + 1 < arguments.Length
                 && float.TryParse(arguments[index + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
-                && !float.IsNaN(value) ? Mathf.Clamp01(value) : 0.55f;
+                && !float.IsNaN(value) ? Mathf.Clamp01(value) : 0.85f;
         }
 
         private float NextFloat() => (float)random.NextDouble();
@@ -367,7 +376,9 @@ namespace ForestExpedition.Rendering
             if (rain != null) Destroy(rain.gameObject);
             if (bubbles != null) Destroy(bubbles.gameObject);
             foreach (LineRenderer ring in rings) if (ring != null) Destroy(ring.gameObject);
-            if (rainAudio != null) { rainAudio.Stop(); Destroy(rainAudio); }
+            if (lightRainAudio != null) Destroy(lightRainAudio.gameObject);
+            if (heavyRainAudio != null) Destroy(heavyRainAudio.gameObject);
+            if (storm != null) Destroy(storm.gameObject);
             if (immersionAudio != null) { immersionAudio.Stop(); Destroy(immersionAudio.gameObject); }
             if (immersionVolume != null) Destroy(immersionVolume);
             if (rainMaterial != null) Destroy(rainMaterial);
@@ -375,7 +386,6 @@ namespace ForestExpedition.Rendering
             if (ringMaterial != null) Destroy(ringMaterial);
             if (rainTexture != null) Destroy(rainTexture);
             if (bubbleTexture != null) Destroy(bubbleTexture);
-            if (rainClip != null) Destroy(rainClip);
             if (waterClip != null) Destroy(waterClip);
             if (immersionProfile != null) Destroy(immersionProfile);
         }

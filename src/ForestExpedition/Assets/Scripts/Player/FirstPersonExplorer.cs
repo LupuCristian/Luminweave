@@ -15,8 +15,8 @@ namespace ForestExpedition.Player
         private const float EyeForwardOffset = 0.16f;
 
         [SerializeField, Range(0.02f, 0.5f)] private float mouseSensitivity = 0.105f;
-        [SerializeField, Min(0.5f)] private float walkingSpeed = 3.05f;
-        [SerializeField, Min(0.5f)] private float sprintingSpeed = 5.3f;
+        [SerializeField, Min(0.5f)] private float walkingSpeed = 2.6f;
+        [SerializeField, Min(0.5f)] private float sprintingSpeed = 5.5f;
 
         private readonly Collider[] overheadHits = new Collider[12];
         private CharacterController motor;
@@ -45,9 +45,11 @@ namespace ForestExpedition.Player
         private bool rifleSelected;
         private Vector3 safePosition;
         private float safePositionAge;
-        private float footstepDistance;
+        private Vector3 groundNormal = Vector3.up;
+        private float landingOffset, landingVelocity, viewRoll;
 
         public event Action<Vector3, Vector3> Impact;
+        public event Action<Vector3, Vector3> BallisticImpact;
         public event Action<bool> PauseChanged;
         public event Action<Vector3, bool> Footstep;
         public event Action<Vector3, float> NoiseEmitted;
@@ -123,10 +125,10 @@ namespace ForestExpedition.Player
             flashlight = torchObject.AddComponent<Light>();
             flashlight.type = LightType.Spot;
             flashlight.color = new Color(1f, 0.91f, 0.77f);
-            flashlight.range = 30;
+            flashlight.range = 40;
             flashlight.spotAngle = 48;
-            flashlight.innerSpotAngle = 27;
-            flashlight.intensity = 1200;
+            flashlight.innerSpotAngle = 20;
+            flashlight.intensity = 12000;
             flashlight.shadows = LightShadows.Soft;
             flashlight.enabled = false;
 
@@ -162,8 +164,9 @@ namespace ForestExpedition.Player
             if (deltaTime <= 0) return;
             var look = skipLookFrame ? Vector2.zero : ExplorerInput.Look;
             skipLookFrame = false;
-            yaw += look.x * mouseSensitivity;
-            pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, -84, 84);
+            float sensitivity = mouseSensitivity * (rifleSelected && ExplorerInput.Inspect ? 0.72f : 1);
+            yaw += look.x * sensitivity;
+            pitch = Mathf.Clamp(pitch - look.y * sensitivity, -84, 84);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
 
@@ -217,11 +220,16 @@ namespace ForestExpedition.Player
             motor.center = Vector3.up * (motor.height * 0.5f);
 
             var input = ExplorerInput.Movement;
-            isSprinting = ExplorerInput.Sprint && !IsCrouching && input.y > 0.1f && Vitals.CanSprint;
+            isSprinting = ExplorerInput.Sprint && !IsCrouching && input.y > 0.1f && Vitals.CanSprint
+                && !(rifleSelected && ExplorerInput.Inspect && Carrying == null);
             var speed = IsCrouching ? 1.5f : isSprinting ? sprintingSpeed : walkingSpeed;
+            if (rifleSelected && ExplorerInput.Inspect && Carrying == null) speed *= 0.64f;
             if (isInWater) speed *= 0.72f;
             var desired = (transform.right * input.x + transform.forward * input.y) * speed;
-            planarVelocity = Vector3.MoveTowards(planarVelocity, desired, (isGrounded ? 22 : 7) * deltaTime);
+            if (isGrounded && !isInWater && desired.sqrMagnitude > 0.01f)
+                desired *= Mathf.Clamp(1 + Vector3.Dot(groundNormal, desired.normalized) * 0.65f, 0.65f, 1.06f);
+            float acceleration = IsSwimming ? 6 : isGrounded ? (input.sqrMagnitude < 0.01f ? 20 : 14) : 5;
+            planarVelocity = Vector3.MoveTowards(planarVelocity, desired, acceleration * deltaTime);
 
             // Follow descending ground instead of repeatedly leaving it at running speed.
             if (isGrounded && !IsSwimming && verticalVelocity <= 0
@@ -229,6 +237,7 @@ namespace ForestExpedition.Player
                     Vector3.down, out var ground, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 && ground.normal.y > 0.55f)
             {
+                groundNormal = ground.normal;
                 var slopeVelocity = -(ground.normal.x * planarVelocity.x + ground.normal.z * planarVelocity.z) / ground.normal.y;
                 verticalVelocity = Mathf.Min(-2.5f, slopeVelocity - 2);
             }
@@ -260,17 +269,21 @@ namespace ForestExpedition.Player
             var collision = motor.Move((planarVelocity + Vector3.up * verticalVelocity) * deltaTime);
             if ((collision & CollisionFlags.Above) != 0 && verticalVelocity > 0) verticalVelocity = 0;
             isGrounded = (collision & CollisionFlags.Below) != 0;
-            if (isGrounded && !wasGrounded && !isInWater) Vitals.ApplyLanding(landingSpeed);
+            if (isGrounded && !wasGrounded)
+            {
+                if (!isInWater) Vitals.ApplyLanding(landingSpeed);
+                landingOffset = -Mathf.Clamp((landingSpeed - 2) * 0.012f, 0, 0.1f);
+                landingVelocity = -Mathf.Clamp((landingSpeed - 2) * 0.09f, 0, 0.9f);
+                footsteps.Land(landingSpeed, isInWater);
+                if (landingSpeed >= 3) Footstep?.Invoke(transform.position, isInWater);
+            }
             var displacement = transform.position - previous;
             displacement.y = 0;
             var distance = displacement.magnitude;
             WorldSpeed = distance / deltaTime;
-            if (isGrounded) gaitPhase += distance * Mathf.PI / 1.65f;
-            footsteps.Tick(distance, isGrounded, isSprinting, IsCrouching, isInWater);
-            footstepDistance += distance;
-            if ((isGrounded || IsSwimming) && footstepDistance > (IsSwimming ? 1.15f : 1.5f))
+            if (isGrounded) gaitPhase += distance * Mathf.PI / 0.8f;
+            if (footsteps.Tick(distance, isGrounded, isSprinting, IsCrouching, isInWater, IsSwimming))
             {
-                footstepDistance = 0;
                 Footstep?.Invoke(transform.position + transform.forward * 0.15f, isInWater);
             }
             if (isGrounded && !isInWater && Vitals.IsAlive)
@@ -300,7 +313,12 @@ namespace ForestExpedition.Player
             cameraHeight = Mathf.Lerp(cameraHeight, (IsCrouching ? CrouchingHeight : StandingHeight) - 0.16f,
                 1 - Mathf.Exp(-deltaTime * 13));
             var bob = isGrounded ? Mathf.Sin(gaitPhase * 2) * Mathf.Clamp01(WorldSpeed / walkingSpeed) * 0.012f : 0;
-            view.transform.localPosition = new Vector3(0, cameraHeight + bob, EyeForwardOffset);
+            if (rifleSelected && ExplorerInput.Inspect) bob *= 0.3f;
+            landingOffset = Mathf.SmoothDamp(landingOffset, 0, ref landingVelocity, 0.18f, 2, deltaTime);
+            viewRoll = Mathf.Lerp(viewRoll, Mathf.Clamp(-Vector3.Dot(planarVelocity, transform.right) * 0.2f, -0.65f, 0.65f),
+                1 - Mathf.Exp(-deltaTime * 8));
+            view.transform.localPosition = new Vector3(0, cameraHeight + bob + landingOffset, EyeForwardOffset);
+            view.transform.localRotation = Quaternion.Euler(pitch, 0, viewRoll);
             var fieldOfView = rifleSelected && ExplorerInput.Inspect && Carrying == null ? 48 : baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0);
             view.fieldOfView = Mathf.Lerp(view.fieldOfView, fieldOfView,
                 1 - Mathf.Exp(-deltaTime * 5));
@@ -359,6 +377,20 @@ namespace ForestExpedition.Player
         }
 
         public void ReportImpact(Vector3 point, Vector3 normal) { Impact?.Invoke(point, normal); }
+        public void ReportBallisticImpact(Vector3 point, Vector3 normal)
+        {
+            BallisticImpact?.Invoke(point, normal);
+            NoiseEmitted?.Invoke(point, 18);
+        }
+
+        public void AddViewRecoil(float pitchUp, float yawDelta)
+        {
+            if (!initialized || !float.IsFinite(pitchUp) || !float.IsFinite(yawDelta)) return;
+            yaw += yawDelta;
+            pitch = Mathf.Clamp(pitch - pitchUp, -84, 84);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        }
         public void EmitNoise(float radius) { NoiseEmitted?.Invoke(transform.position, radius); }
         public bool TryGrab(CarryableProp prop) => initialized && !IsPaused && grabber.TryGrab(prop);
         public bool ReleaseCarried(bool throwForward) => initialized && grabber.Release(throwForward);
@@ -427,6 +459,8 @@ namespace ForestExpedition.Player
             motor.enabled = true;
             planarVelocity = Vector3.zero;
             verticalVelocity = 0;
+            landingOffset = landingVelocity = viewRoll = 0;
+            groundNormal = Vector3.up;
             lastGroundedTime = float.NegativeInfinity;
             lastJumpTime = float.NegativeInfinity;
         }
