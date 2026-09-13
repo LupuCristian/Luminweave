@@ -13,6 +13,8 @@ namespace ForestExpedition.World
         private VegetationBatch near, far;
         public Rigidbody FallingBody { get; private set; }
         public bool IsFelled => FallingBody != null;
+        public GameObject SourceModel => model;
+        public Matrix4x4 StandingModelMatrix => transform.localToWorldMatrix;
         public bool StandingInstancesRetired => near != null && far != null
             && near.IsRemoved(localRoot) && far.IsRemoved(localRoot);
 
@@ -22,7 +24,7 @@ namespace ForestExpedition.World
             assets = library; model = treeModel; localRoot = root; rotation = orientation; scale = size;
             height = library.ModelHeight(treeModel);
             var life = gameObject.AddComponent<LivingEntity>();
-            life.Initialize(size < 0.45f ? "Young pine" : broadleaf ? "Broadleaf tree" : "Pine tree",
+            life.Initialize(size < 0.45f ? (broadleaf ? "Young birch" : "Young pine") : broadleaf ? "Broadleaf tree" : "Pine tree",
                 (broadleaf ? 240 : 360) * Mathf.Clamp(size, 0.2f, 1.4f));
             life.Died += Fall;
         }
@@ -32,7 +34,7 @@ namespace ForestExpedition.World
         private void Fall(Vector3 direction)
         {
             near.RemoveAt(localRoot); far.RemoveAt(localRoot);
-            GetComponent<Collider>().enabled = false;
+            foreach (Collider standing in GetComponentsInChildren<Collider>()) standing.enabled = false;
             var node = new GameObject("Falling tree");
             node.transform.SetParent(transform.parent, false);
             node.transform.localPosition = localRoot;

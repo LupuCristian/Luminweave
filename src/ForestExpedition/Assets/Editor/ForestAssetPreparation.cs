@@ -27,7 +27,7 @@ namespace ForestExpedition.Editor
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
                 bool normal = filename.Contains("_normal");
-                bool linear = normal || filename.Contains("_roughness") || filename.Contains("_mask") || filename.Contains("_alpha");
+                bool linear = normal || filename.Contains("_roughness") || filename.Contains("_mask") || filename.Contains("_alpha") || filename.Contains("_ao");
                 importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 importer.sRGBTexture = !linear;
                 importer.alphaIsTransparency = filename.Contains("_albedo") && filename.EndsWith(".png");
@@ -44,14 +44,19 @@ namespace ForestExpedition.Editor
                 importer.globalScale = 1;
                 importer.useFileScale = true;
                 bool articulated = filename.Contains("trout") || filename.Contains("raven") || filename.Contains("deer")
-                    || filename.Contains("explorer_body") || filename.Contains("trail_rifle");
+                    || filename.Contains("explorer_body") || filename.Contains("trail_rifle") || filename.Contains("rabbit");
                 importer.materialImportMode = articulated ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
-                importer.importAnimation = false;
-                if (filename.Contains("deer") || filename.Contains("trout") || filename.Contains("explorer_body"))
+                importer.importAnimation = filename.Contains("rabbit");
+                if (filename.Contains("rabbit")) importer.animationType = ModelImporterAnimationType.Legacy;
+                if (filename.Contains("deer") || filename.Contains("trout") || filename.Contains("explorer_body") || filename.Contains("rabbit"))
                     importer.optimizeGameObjects = false;
-                // Runtime static collision cooks these three shared meshes once; foliage needs no CPU copy.
+                // Retain shared CPU geometry for collision, wounds and opt-in surface witnesses.
                 importer.isReadable = filename.Contains("rock_") || filename.Contains("fallen_log")
-                    || filename.Contains("deer") || filename.Contains("trout") || filename.Contains("raven");
+                    || filename.Contains("trail_rifle") || filename.Contains("explorer_body")
+                    || filename.Contains("deer") || filename.Contains("trout") || filename.Contains("raven") || filename.Contains("rabbit")
+                    || filename.EndsWith("pine_a.fbx", StringComparison.OrdinalIgnoreCase)
+                    || filename.EndsWith("pine_b.fbx", StringComparison.OrdinalIgnoreCase)
+                    || filename.EndsWith("birch.fbx", StringComparison.OrdinalIgnoreCase);
                 importer.SaveAndReimport();
             }
             ForestAssets library = LoadOrCreate<ForestAssets>("Assets/Resources/ForestAssets.asset");
@@ -62,6 +67,8 @@ namespace ForestExpedition.Editor
             library.Fern = Model("fern"); library.Grass = Model("grass_clump");
             library.Stick = Model("stick"); library.FallenLog = Model("fallen_log");
             PrepareWildlife(library);
+            PrepareCamp();
+            PrepareOptic();
             library.BarkMaterial = Lit("Bark", "bark", false, new Color(0.74f, 0.73f, 0.69f), 0.43f);
             library.NeedleMaterial = Lit("Needles", "pine_needles", true, new Color(0.8f, 0.89f, 0.68f), 0.2f);
             library.BirchBarkMaterial = Lit("Birch bark", "birch_bark", false, new Color(0.88f, 0.9f, 0.87f), 0.22f);
@@ -91,6 +98,16 @@ namespace ForestExpedition.Editor
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
             Debug.Log("FOREST_ASSETS_READY trees=" + (library.PineA != null && library.PineB != null));
+        }
+
+        private static void PrepareOptic()
+        {
+            const string path = "Assets/Resources/WeaponOptics/field_optic.fbx";
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (importer == null) throw new InvalidOperationException("Missing field optic model.");
+            // Actual camera-clearance diagnostics read triangles only when explicitly requested.
+            importer.isReadable = true;
+            importer.SaveAndReimport();
         }
 
         private static void PrepareSky()
@@ -209,15 +226,15 @@ namespace ForestExpedition.Editor
         {
             string[] names = { "TroutSkin", "TroutFin", "RavenFeather", "RavenBeak", "DeerFur", "DeerDark", "DeerPale",
                 "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood", "DeerCoat", "DeerFace", "RiverFish",
-                "ExplorerFabric", "ExplorerLeather" };
+                "ExplorerFabric", "ExplorerLeather", "ExplorerOutfit", "ExplorerFootwear", "ExplorerSkin", "ExplorerEyes", "RabbitCoat", "RabbitFur" };
             string[] textures = { "trout_skin", "trout_fin", "raven_feather", "raven_beak", "deer_fur", "deer_dark", "deer_pale",
                 "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood", "deer_coat", "deer_face", "river_fish",
-                "explorer_fabric", "explorer_leather" };
+                "explorer_fabric", "explorer_leather", "explorer_outfit", "explorer_footwear", "explorer_skin", "explorer_eyes", "rabbit_coat", "rabbit_fur" };
             library.WildlifeMaterials = new Material[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
                 bool glossy = names[i].Contains("Trout") || names[i] == "Eye";
-                Material material = Lit(names[i], textures[i], false, Color.white, glossy ? 0.8f : 0.38f);
+                Material material = Lit(names[i], textures[i], names[i] == "RabbitFur", Color.white, glossy ? 0.8f : names[i].StartsWith("Rabbit", StringComparison.Ordinal) ? 0.18f : 0.38f);
                 material.SetFloat("_SmoothnessRemapMin", glossy ? 0.45f : 0.08f);
                 material.SetFloat("_SmoothnessRemapMax", glossy ? 0.96f : 0.67f);
                 if (names[i] == "DeerCoat" || names[i] == "DeerFace")
@@ -232,6 +249,7 @@ namespace ForestExpedition.Editor
                     material.SetFloat("_MetallicRemapMin", 0.85f);
                     material.SetFloat("_MetallicRemapMax", 0.85f);
                 }
+                if (names[i] == "RabbitCoat") material.SetFloat("_NormalScale", 0.45f);
                 if (names[i] == "RiverFish")
                 {
                     // Preserve source surface response and render both sides of the thin, opaque fins.
@@ -254,11 +272,18 @@ namespace ForestExpedition.Editor
                     material.SetFloat("_SmoothnessRemapMax", names[i] == "ExplorerFabric" ? 0.35f : 0.62f);
                     material.SetFloat("_NormalScale", names[i] == "ExplorerFabric" ? 0.5f : 0.75f);
                 }
+                if (names[i] == "ExplorerOutfit" || names[i] == "ExplorerFootwear" || names[i] == "ExplorerSkin" || names[i] == "ExplorerEyes")
+                {
+                    // These sources provide albedo (and an outfit normal), not measured roughness.
+                    // Keep the authored constant response explicit instead of inventing source maps.
+                    material.SetFloat("_Smoothness", names[i] == "ExplorerEyes" ? 0.82f : names[i] == "ExplorerSkin" ? 0.34f : 0.22f);
+                    material.SetFloat("_NormalScale", names[i] == "ExplorerOutfit" ? 0.65f : 1);
+                }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
                 library.WildlifeMaterials[i] = material;
             }
-            foreach (string model in new[] { "trout", "raven", "deer", "explorer_body", "trail_rifle" })
+            foreach (string model in new[] { "trout", "raven", "deer", "explorer_body", "trail_rifle", "rabbit" })
             {
                 string path = "Assets/Art/Models/" + model + ".fbx";
                 var importer = AssetImporter.GetAtPath(path) as ModelImporter;
@@ -268,7 +293,39 @@ namespace ForestExpedition.Editor
                 importer.SaveAndReimport();
             }
             library.Trout = Model("trout"); library.Raven = Model("raven"); library.Deer = Model("deer");
+            library.Rabbit = Model("rabbit");
             library.ExplorerBody = Model("explorer_body"); library.Rifle = Model("trail_rifle");
+        }
+
+        private static void PrepareCamp()
+        {
+            const string directory = "Assets/Resources/ForestCamp";
+            if (!Directory.Exists(directory)) return;
+            string[] slots = { "CampCanvas", "CampGroundsheet", "CampMetal", "CampStone", "CampBark", "CampWood", "CampCharred", "CampAsh" };
+            string[] maps = { "explorer_fabric", "explorer_leather", "rifle_metal", "rock", "bark", "rifle_wood", "bark", "forest_floor" };
+            Color[] tints = { new Color(0.48f, 0.44f, 0.3f), new Color(0.30f, 0.33f, 0.31f), Color.white,
+                new Color(0.65f, 0.67f, 0.63f), new Color(0.65f, 0.55f, 0.47f), Color.white,
+                new Color(0.10f, 0.105f, 0.11f), new Color(0.23f, 0.235f, 0.24f) };
+            var materials = new Material[slots.Length];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                Material material = Lit(slots[i], maps[i], false, tints[i], i == 2 ? 0.46f : 0.23f);
+                material.SetFloat("_SmoothnessRemapMin", 0.02f); material.SetFloat("_SmoothnessRemapMax", i == 2 ? 0.7f : 0.35f);
+                if (i == 2) { material.SetFloat("_Metallic", 0.8f); material.SetFloat("_MetallicRemapMin", 0.8f); material.SetFloat("_MetallicRemapMax", 0.8f); }
+                HDMaterial.ValidateMaterial(material); EditorUtility.SetDirty(material); materials[i] = material;
+            }
+            foreach (string file in Directory.GetFiles(directory, "*.fbx"))
+            {
+                string path = file.Replace('\\', '/');
+                var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (importer == null) continue;
+                importer.globalScale = 1; importer.useFileScale = true; importer.importAnimation = false;
+                importer.isReadable = file.EndsWith("camp_log.fbx", StringComparison.OrdinalIgnoreCase);
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                foreach (Material material in materials)
+                    importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), material.name), material);
+                importer.SaveAndReimport();
+            }
         }
 
         private static T LoadOrCreate<T>(string path) where T : ScriptableObject

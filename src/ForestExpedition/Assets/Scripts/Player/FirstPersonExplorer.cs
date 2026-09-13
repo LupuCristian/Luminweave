@@ -36,6 +36,14 @@ namespace ForestExpedition.Player
         private float gaitPhase;
         private float baseFieldOfView;
         private float cameraHeight = StandingHeight - 0.16f;
+        private Vector3 authoredEyePosition;
+        private Vector3 embodiedEyeOffset;
+        internal Vector3 AuthoredEyePosition => authoredEyePosition;
+        internal void SetEmbodiedEyePosition(Vector3 position)
+        {
+            embodiedEyeOffset = position - authoredEyePosition;
+            view.transform.localPosition = position;
+        }
         private bool initialized;
         private bool isGrounded;
         private bool isSprinting;
@@ -52,6 +60,9 @@ namespace ForestExpedition.Player
         private Vector3 viewInertia;
         private float gaitAmplitude;
         private bool primaryActionRequiresRelease;
+        private bool inputCaptured;
+        private int suppressInputThroughFrame = -1;
+        private float aimSensitivityMultiplier = 0.55f;
 
         public event Action<Vector3, Vector3> Impact;
         public event Action<Vector3, Vector3> BallisticImpact;
@@ -61,6 +72,13 @@ namespace ForestExpedition.Player
         public event Action<Vector3> Respawning;
         public event Action<float> Landed;
         public Func<Vector3, bool> IsWaterAtPosition { get; set; }
+        public Func<bool> TryWorldInteraction { get; set; }
+        public Func<string> WorldInteractionPrompt { get; set; }
+        public float MouseSensitivity => mouseSensitivity;
+        public float AimSensitivityMultiplier => aimSensitivityMultiplier;
+        public float BaseFieldOfView => baseFieldOfView;
+        public Vector3 SafeGroundPosition => safePosition;
+        public void RestoreSafeGround(Vector3 position) { safePosition = position; safePositionAge = 0; }
         public float WaterSurfaceLevel { get; set; }
         public bool IsPaused { get; private set; } = true;
         public bool HasStarted { get; private set; }
@@ -105,8 +123,9 @@ namespace ForestExpedition.Player
 
             view = camera;
             view.transform.SetParent(transform, false);
-            view.transform.localPosition = new Vector3(0, cameraHeight, EyeForwardOffset);
-            view.nearClipPlane = 0.055f;
+            authoredEyePosition = new Vector3(0, cameraHeight, EyeForwardOffset);
+            view.transform.localPosition = authoredEyePosition;
+            view.nearClipPlane = 0.018f;
             baseFieldOfView = view.fieldOfView;
             pitch = Mathf.DeltaAngle(0, view.transform.localEulerAngles.x);
             yaw = transform.eulerAngles.y;
@@ -139,10 +158,10 @@ namespace ForestExpedition.Player
             flashlight = torchObject.AddComponent<Light>();
             flashlight.type = LightType.Spot;
             flashlight.color = new Color(1f, 0.91f, 0.77f);
-            flashlight.range = 40;
+            flashlight.range = 70;
             flashlight.spotAngle = 48;
             flashlight.innerSpotAngle = 20;
-            flashlight.intensity = 12000;
+            flashlight.intensity = 36000;
             flashlight.shadows = LightShadows.Soft;
             flashlight.enabled = false;
 
@@ -152,7 +171,7 @@ namespace ForestExpedition.Player
 
         private void Update()
         {
-            if (!initialized) return;
+            if (!initialized || inputCaptured || Time.frameCount <= suppressInputThroughFrame) return;
             if (ExplorerInput.Pause)
             {
                 SetPaused(!IsPaused);
@@ -178,7 +197,7 @@ namespace ForestExpedition.Player
             if (deltaTime <= 0) return;
             var look = skipLookFrame ? Vector2.zero : ExplorerInput.Look;
             skipLookFrame = false;
-            float sensitivity = mouseSensitivity * (IsAimingRifle ? 0.72f : 1);
+            float sensitivity = mouseSensitivity * (IsAimingRifle ? aimSensitivityMultiplier : 1);
             Vector2 angularVelocity = Vector2.ClampMagnitude(new Vector2(look.x, -look.y) * (sensitivity / deltaTime), 720);
             ViewAngularVelocity = Vector2.Lerp(ViewAngularVelocity, angularVelocity, 1 - Mathf.Exp(-deltaTime * 18));
             yaw += look.x * sensitivity;
@@ -198,7 +217,7 @@ namespace ForestExpedition.Player
             if (Carrying != null)
             {
                 if (ExplorerInput.Swing && !primaryActionRequiresRelease) grabber.Release(true);
-                else if (ExplorerInput.Interact) grabber.Release(false);
+                else if (ExplorerInput.Interact) UseTarget();
             }
             else
             {
@@ -353,9 +372,11 @@ namespace ForestExpedition.Player
             landingOffset = Mathf.SmoothDamp(landingOffset, 0, ref landingVelocity, 0.18f, 2, deltaTime);
             viewRoll = Mathf.Lerp(viewRoll, Mathf.Clamp(-Vector3.Dot(planarVelocity, transform.right) * 0.2f, -0.65f, 0.65f),
                 1 - Mathf.Exp(-deltaTime * 8));
-            view.transform.localPosition = new Vector3(lateralStep, cameraHeight + bob + landingOffset, EyeForwardOffset) + viewInertia;
+            authoredEyePosition = new Vector3(lateralStep, cameraHeight + bob + landingOffset, EyeForwardOffset) + viewInertia;
+            view.transform.localPosition = authoredEyePosition + embodiedEyeOffset;
             view.transform.localRotation = Quaternion.Euler(pitch, 0, viewRoll);
-            var fieldOfView = IsAimingRifle ? 48 : baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0);
+            // Magnification belongs to the optic's physical lens; peripheral vision stays broad.
+            var fieldOfView = baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0);
             view.fieldOfView = Mathf.Lerp(view.fieldOfView, fieldOfView,
                 1 - Mathf.Exp(-deltaTime * 5));
         }
@@ -383,20 +404,33 @@ namespace ForestExpedition.Player
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 ? observed.collider.GetComponentInParent<World.LivingEntity>() : null;
             if (Carrying != null) { InteractionPrompt = "E  drop " + Carrying.DisplayName.ToLowerInvariant() + "   ·   LEFT MOUSE  throw"; return; }
-            if (!TryGetInteraction(out var hit, out var waterHit)) { InteractionPrompt = string.Empty; return; }
-            if (waterHit) { InteractionPrompt = "E  disturb the water   ·   CTRL  dive"; return; }
-            var carryable = hit.collider.GetComponentInParent<CarryableProp>();
-            var interaction = hit.collider.GetComponentInParent<IInteractable>();
-            InteractionPrompt = carryable != null ? "E  pick up " + carryable.DisplayName.ToLowerInvariant()
-                : interaction != null ? "E  " + interaction.InteractionPrompt : string.Empty;
+            if (TryGetInteraction(out var hit, out var waterHit))
+            {
+                if (waterHit) { InteractionPrompt = "E  disturb the water   ·   CTRL  dive"; return; }
+                var carryable = hit.collider.GetComponentInParent<CarryableProp>();
+                if (grabber.CanGrab(carryable)) { InteractionPrompt = "E  pick up " + carryable.DisplayName.ToLowerInvariant(); return; }
+                var interaction = hit.collider.GetComponentInParent<IInteractable>();
+                if (interaction != null) { InteractionPrompt = "E  " + interaction.InteractionPrompt; return; }
+            }
+            InteractionPrompt = WorldInteractionPrompt?.Invoke() ?? string.Empty;
         }
 
-        private void UseTarget()
+        /// <summary>The guarded action route used by E and native interaction checks.</summary>
+        internal bool UseTarget()
         {
-            if (!TryGetInteraction(out var hit, out var waterHit)) return;
-            if (!waterHit && grabber.TryGrab(hit.collider.GetComponentInParent<CarryableProp>())) return;
-            if (!waterHit) hit.collider.GetComponentInParent<IInteractable>()?.Interact(hit.point, hit.normal);
-            Impact?.Invoke(hit.point, hit.normal);
+            if (!initialized || IsPaused || !Vitals.IsAlive || inputCaptured || Time.frameCount <= suppressInputThroughFrame) return false;
+            if (Carrying != null) return grabber.Release(false);
+            if (TryGetInteraction(out var hit, out var waterHit))
+            {
+                if (waterHit) { Impact?.Invoke(hit.point, hit.normal); return true; }
+                if (grabber.TryGrab(hit.collider.GetComponentInParent<CarryableProp>())) return true;
+                var interaction = hit.collider.GetComponentInParent<IInteractable>();
+                if (interaction != null)
+                {
+                    interaction.Interact(hit.point, hit.normal); Impact?.Invoke(hit.point, hit.normal); return true;
+                }
+            }
+            return TryWorldInteraction?.Invoke() ?? false;
         }
 
         private void Strike()
@@ -448,6 +482,27 @@ namespace ForestExpedition.Player
             pitch = Mathf.Clamp(inclination, -84, 84);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        }
+
+        public void ConfigureControls(float sensitivity, float aimMultiplier, float fieldOfView, float flashlightPower)
+        {
+            if (!float.IsFinite(sensitivity) || !float.IsFinite(aimMultiplier) || !float.IsFinite(fieldOfView) || !float.IsFinite(flashlightPower))
+                throw new ArgumentException("Control settings must be finite.");
+            mouseSensitivity = Mathf.Clamp(sensitivity, 0.02f, 0.5f);
+            aimSensitivityMultiplier = Mathf.Clamp(aimMultiplier, 0.15f, 1);
+            baseFieldOfView = Mathf.Clamp(fieldOfView, 50, 95);
+            if (view != null) view.fieldOfView = baseFieldOfView;
+            if (flashlight != null)
+            {
+                flashlight.intensity = 12000 * Mathf.Clamp(flashlightPower, 1, 4);
+                flashlight.range = 40 + 10 * Mathf.Clamp(flashlightPower, 1, 4);
+            }
+        }
+
+        public void CaptureInterfaceInput(bool captured)
+        {
+            inputCaptured = captured;
+            suppressInputThroughFrame = Time.frameCount;
         }
 
         public void Respawn()

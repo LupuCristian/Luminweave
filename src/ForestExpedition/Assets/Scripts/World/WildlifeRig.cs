@@ -54,6 +54,7 @@ namespace ForestExpedition.World
         private float headLowering;
         private float bodyLowering;
         private bool surfaceInitialized;
+        private readonly RabbitAnimation rabbitAnimation;
 
         public WildlifeRig(Transform owner, Transform model, ForestWorld forest)
         {
@@ -61,6 +62,7 @@ namespace ForestExpedition.World
             visual = model;
             world = forest;
             skinned = model.GetComponentInChildren<SkinnedMeshRenderer>() != null;
+            if (model.GetComponentInChildren<Animation>() != null) rabbitAnimation = new RabbitAnimation(model);
             visualRotation = model.localRotation;
             visualPosition = model.localPosition;
             foreach (Transform bone in model.GetComponentsInChildren<Transform>())
@@ -129,6 +131,7 @@ namespace ForestExpedition.World
 
         public void Reset(bool perched)
         {
+            rabbitAnimation?.Reset(actor.position.x * 0.37f + actor.position.z * 0.13f);
             foreach (Joint joint in joints.Values)
             {
                 joint.Bone.localRotation = joint.Rest;
@@ -156,6 +159,13 @@ namespace ForestExpedition.World
         public void Tick(WildlifeKind kind, WildlifeActivity activity, WildlifeMood mood,
             float speed, float gait, float phase, float dt, bool perched, float bank)
         {
+            if (kind == WildlifeKind.Rabbit)
+            {
+                rabbitAnimation?.Tick(mood, speed);
+                Ground(actor.position, out Vector3 rabbitGroundNormal);
+                visual.localRotation = Quaternion.FromToRotation(Vector3.up, actor.InverseTransformDirection(rabbitGroundNormal)) * visualRotation;
+                return;
+            }
             if (kind == WildlifeKind.Trout)
             {
                 float amplitude = mood == WildlifeMood.Fleeing ? 26 : 12;
@@ -177,9 +187,10 @@ namespace ForestExpedition.World
                 FoldWing("RavenWing_R", fold, flap);
                 Pose("RavenFeet", new Vector3(wingExtension * 54, 0, 0));
                 Pose("RavenTail", new Vector3(perched ? -3 : Mathf.Sin(phase * 0.5f) * 5, 0, -bank * 0.12f));
-                Pose("RavenHead", new Vector3(perched ? Mathf.Sin(Time.time * 0.7f) * 5 : 0,
+                float peck = activity == WildlifeActivity.Foraging ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(Time.time * 4.3f)), 4) : 0;
+                Pose("RavenHead", new Vector3(peck * 43 + (perched ? Mathf.Sin(Time.time * 0.7f) * 5 : 0),
                     Mathf.Sin(Time.time * 0.47f + phase * 0.02f) * (perched ? 23 : 5), 0));
-                visual.localRotation = visualRotation * Quaternion.Euler(perched ? -10 : 0, 0, bank);
+                visual.localRotation = visualRotation * Quaternion.Euler(perched ? -10 + peck * 9 : 0, 0, bank);
                 return;
             }
 
@@ -223,6 +234,8 @@ namespace ForestExpedition.World
             visual.localPosition -= Vector3.up * bodyLowering;
             foreach (Leg leg in legs) PlaceLeg(leg);
         }
+
+        public void FreezeRabbitDeath() => rabbitAnimation?.FreezeDeath();
 
         private void UpdateFootTarget(Leg leg, float gait, float speed, float stride, float dt)
         {

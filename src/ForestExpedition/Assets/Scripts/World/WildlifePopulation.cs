@@ -17,6 +17,7 @@ namespace ForestExpedition.World
         public int FishCount { get; private set; }
         public int BirdCount { get; private set; }
         public int DeerCount { get; private set; }
+        public int RabbitCount { get; private set; }
         public int LivingCount { get { int count = 0; foreach (var actor in animals) if (actor.Life.IsAlive) count++; return count; } }
 
         public void Initialize(ForestAssets library, ForestWorld forest, FirstPersonExplorer player)
@@ -31,11 +32,13 @@ namespace ForestExpedition.World
             for (int i = 0; i < 24; i++) Spawn(WildlifeKind.Trout, i);
             for (int i = 0; i < 7; i++) Spawn(WildlifeKind.Raven, i);
             for (int i = 0; i < 4; i++) Spawn(WildlifeKind.Deer, i);
+            for (int i = 0; i < 4; i++) Spawn(WildlifeKind.Rabbit, i);
         }
 
         private void Spawn(WildlifeKind kind, int index)
         {
-            GameObject model = kind == WildlifeKind.Trout ? assets.Trout : kind == WildlifeKind.Raven ? assets.Raven : assets.Deer;
+            GameObject model = kind == WildlifeKind.Trout ? assets.Trout : kind == WildlifeKind.Raven ? assets.Raven
+                : kind == WildlifeKind.Rabbit ? assets.Rabbit : assets.Deer;
             if (model == null) return;
             var root = new GameObject(kind.ToString());
             root.transform.SetParent(transform, false);
@@ -46,6 +49,7 @@ namespace ForestExpedition.World
             animals.Add(actor);
             if (kind == WildlifeKind.Trout) FishCount++;
             else if (kind == WildlifeKind.Raven) BirdCount++;
+            else if (kind == WildlifeKind.Rabbit) RabbitCount++;
             else DeerCount++;
         }
 
@@ -78,8 +82,27 @@ namespace ForestExpedition.World
                 if (distance < 0.01f || distance >= radius) continue;
                 result += delta / distance * (1 - distance / radius);
             }
-            if (actor.Kind == WildlifeKind.Deer) result.y = 0;
+            if (actor.Kind == WildlifeKind.Deer || actor.Kind == WildlifeKind.Rabbit) result.y = 0;
             return Vector3.ClampMagnitude(result, 1);
+        }
+
+        public bool TryFindCarrion(WildlifeActor observer, float radius, out WildlifeActor carrion)
+        {
+            carrion = null;
+            float nearest = radius * radius;
+            foreach (var candidate in animals)
+            {
+                if (candidate.Kind != WildlifeKind.Deer || candidate.Life.IsAlive || candidate.IsHarvested
+                    || Time.time - candidate.DeathTime < 4) continue;
+                float distance = (candidate.transform.position - observer.transform.position).sqrMagnitude;
+                if (distance >= nearest) continue;
+                int visitors = 0;
+                foreach (var bird in animals)
+                    if (bird != observer && bird.Life.IsAlive && bird.ScavengingTarget == candidate) visitors++;
+                if (visitors >= 2) continue;
+                nearest = distance; carrion = candidate;
+            }
+            return carrion != null;
         }
 
         /// <summary>Diagnostic closeup of a real actor, without spawning or moving wildlife to the camera.</summary>
@@ -100,8 +123,9 @@ namespace ForestExpedition.World
             // Keep the existing habitat arrangement stable while the diagnostic
             // camera takes its closeup; normal gameplay resumes through ReleaseShowcase.
             foreach (WildlifeActor actor in animals) actor.ShowcaseFrozen = true;
-            float height = kind == WildlifeKind.Deer ? 0.64f : 0;
-            float distanceFromAnimal = kind == WildlifeKind.Deer ? 2.7f : kind == WildlifeKind.Raven ? 1.35f : 0.72f;
+            float height = kind == WildlifeKind.Deer ? 0.64f : kind == WildlifeKind.Rabbit ? 0.17f : 0;
+            float distanceFromAnimal = kind == WildlifeKind.Deer ? 2.7f : kind == WildlifeKind.Raven ? 1.35f
+                : kind == WildlifeKind.Rabbit ? 0.85f : 0.72f;
             focus = selected.transform.position + Vector3.up * height;
             Vector3 side = (selected.transform.right + selected.transform.forward * 0.48f).normalized;
             viewPosition = focus + side * distanceFromAnimal + Vector3.up * (kind == WildlifeKind.Deer ? 0.25f : 0.09f);

@@ -20,6 +20,8 @@ namespace ForestExpedition.Rendering
         private bool initialized;
         public int LightningCount { get; private set; }
         public int ThunderCount { get; private set; }
+        public static event Action<float> ThunderHeard;
+        public void SetRainStrength(float value) { rainStrength = Mathf.Clamp01(value); }
 
         public void Initialize(Camera camera, ForestWorld forest, float rainfall)
         {
@@ -75,8 +77,15 @@ namespace ForestExpedition.Rendering
             thunderAt = float.PositiveInfinity;
             if (thunderClip == null) return;
             thunder.pitch = 0.85f + (float)random.NextDouble() * 0.15f;
-            thunder.PlayOneShot(thunderClip, Mathf.Lerp(0.55f, 0.32f, stormDistance / 1800));
+            float gain = Mathf.Lerp(0.55f, 0.32f, stormDistance / 1800);
+            thunder.PlayOneShot(thunderClip, gain);
             ThunderCount++;
+            float attenuation = 1 - Mathf.InverseLerp(thunder.minDistance, thunder.maxDistance,
+                Vector3.Distance(view.transform.position, thunder.transform.position));
+            float audibleGain = gain * thunder.volume * AudioListener.volume * Mathf.Lerp(1, attenuation, thunder.spatialBlend);
+            if (!AudioListener.pause && !thunder.mute && thunder.isActiveAndEnabled
+                && thunderClip.loadState == AudioDataLoadState.Loaded && audibleGain > 0)
+                ThunderHeard?.Invoke(Mathf.Clamp01(audibleGain));
             Debug.Log("FOREST_THUNDER event=" + ThunderCount);
         }
 

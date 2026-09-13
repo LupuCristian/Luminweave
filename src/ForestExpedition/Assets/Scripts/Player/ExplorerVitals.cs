@@ -2,6 +2,13 @@ using System;
 
 namespace ForestExpedition.Player
 {
+    [Serializable]
+    public sealed class ExplorerVitalsSnapshot
+    {
+        public float Health = 1, Stamina = 1, Breath = 1, ExertionRecoveryDelay, InjuryRecoveryDelay;
+        public bool Exhausted;
+    }
+
     /// <summary>Time-based survival state independent of Unity, rendering and input.</summary>
     public sealed class ExplorerVitals
     {
@@ -58,6 +65,24 @@ namespace ForestExpedition.Player
             IsExhausted = false;
             exertionRecoveryDelay = injuryRecoveryDelay = 0;
         }
+
+        public ExplorerVitalsSnapshot CaptureSnapshot() => new ExplorerVitalsSnapshot
+        {
+            Health = Health, Stamina = Stamina, Breath = Breath, Exhausted = IsExhausted,
+            ExertionRecoveryDelay = exertionRecoveryDelay, InjuryRecoveryDelay = injuryRecoveryDelay
+        };
+
+        public void RestoreSnapshot(ExplorerVitalsSnapshot state)
+        {
+            if (state == null || !Unit(state.Health) || !Unit(state.Stamina) || !Unit(state.Breath)
+                || !float.IsFinite(state.ExertionRecoveryDelay) || state.ExertionRecoveryDelay < 0 || state.ExertionRecoveryDelay > 2
+                || !float.IsFinite(state.InjuryRecoveryDelay) || state.InjuryRecoveryDelay < 0 || state.InjuryRecoveryDelay > 60)
+                throw new ArgumentException("Invalid player condition snapshot.");
+            Health = state.Health; Stamina = state.Stamina; Breath = state.Breath; IsExhausted = state.Exhausted;
+            exertionRecoveryDelay = state.ExertionRecoveryDelay; injuryRecoveryDelay = state.InjuryRecoveryDelay;
+        }
+
+        private static bool Unit(float value) => float.IsFinite(value) && value >= 0 && value <= 1;
 
         private static float Clamp01(float value) => Math.Max(0, Math.Min(1, value));
     }

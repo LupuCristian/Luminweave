@@ -12,6 +12,7 @@ namespace ForestExpedition.World
         private ForestWorld world;
         private RecordedAmbientLoop wind, river;
         private AudioSource creaks;
+        private AcousticEmitter creakPropagation;
         private AudioClip creakClip;
         private float nextCreak, nextWaterSearch, riverTargetVolume;
         private bool initialized;
@@ -34,6 +35,7 @@ namespace ForestExpedition.World
             creaks.rolloffMode = AudioRolloffMode.Linear;
             var filter = node.AddComponent<AudioLowPassFilter>();
             filter.cutoffFrequency = 2400;
+            creakPropagation = node.AddComponent<AcousticEmitter>(); creakPropagation.Initialize(creaks, 2400);
             creakClip = Resources.Load<AudioClip>("ForestAudio/tree_creak");
             if (creakClip != null) creakClip.LoadAudioData();
             nextCreak = Time.time + 15;
@@ -53,7 +55,9 @@ namespace ForestExpedition.World
         private void Update()
         {
             if (!initialized || viewer == null) return;
-            wind.Gain = 0.17f + ForestWeather.GustStrength * 0.23f;
+            wind.Gain = 0.13f + Mathf.Clamp01(ForestWeather.WindVelocity.magnitude / 10) * 0.22f
+                + ForestWeather.GustStrength * 0.06f;
+            wind.Gain *= Mathf.Lerp(1, 0.5f, ForestWeather.ShelterAmount);
             if (Time.time >= nextWaterSearch)
             {
                 nextWaterSearch = Time.time + 0.7f;
@@ -66,7 +70,7 @@ namespace ForestExpedition.World
                 float distance = 14 + (float)random.NextDouble() * 20;
                 creaks.transform.position = viewer.position + new Vector3(Mathf.Cos(angle) * distance, 5, Mathf.Sin(angle) * distance);
                 creaks.pitch = 0.82f + (float)random.NextDouble() * 0.28f;
-                creaks.PlayOneShot(creakClip, 0.12f + ForestWeather.GustStrength * 0.19f);
+                creakPropagation.Play(creakClip, 0.12f + ForestWeather.GustStrength * 0.19f, creaks.pitch);
                 nextCreak = Time.time + 20 + (float)random.NextDouble() * 28;
             }
         }

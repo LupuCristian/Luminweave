@@ -4,6 +4,8 @@ using ForestExpedition.Player;
 using ForestExpedition.Rendering;
 using ForestExpedition.UI;
 using ForestExpedition.World;
+using ForestExpedition.Persistence;
+using ForestExpedition.Survival;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using LightLayerMask = UnityEngine.Rendering.HighDefinition.RenderingLayerMask;
@@ -34,11 +36,20 @@ namespace ForestExpedition
         {
             Application.targetFrameRate = 90;
             QualitySettings.vSyncCount = 0;
+            // Share normal force across patch anchors so fitted prop hulls do not
+            // gain artificial friction merely by resting on multiple contacts.
+            Physics.improvedPatchFriction = true;
+            Debug.Log("FOREST_PHYSICS improvedPatchFriction=" + Physics.improvedPatchFriction);
             ForestAssets assets = Resources.Load<ForestAssets>("ForestAssets");
             if (assets == null || assets.PineA == null || assets.ForestFloor == null)
                 throw new InvalidOperationException("The forest assets have not been prepared. Run ForestBuild.PrepareProject before playing.");
 
-            WorldSampler sampler = new WorldSampler(worldSettings.Seed);
+            bool inspection = ExpeditionProgress.IsInspection;
+            string loadStatus = "Inspection session · progress isolated";
+            ExpeditionSnapshot saved = inspection ? null : ExpeditionProgress.ReadSaved(worldSettings.Seed, out loadStatus);
+            WorldSampler sampler = new WorldSampler(worldSettings.Seed, ExpeditionProgress.ResolveGeneration(saved));
+            double initialOriginX = saved != null ? Math.Floor(saved.GlobalX / worldSettings.ChunkSize) * worldSettings.ChunkSize : 0;
+            double initialOriginZ = saved != null ? Math.Floor(saved.GlobalZ / worldSettings.ChunkSize) * worldSettings.ChunkSize : 0;
             Vector2 start = new Vector2(18, -19);
             float heading = -25;
             string selectedView = "shore";
@@ -53,8 +64,25 @@ namespace ForestExpedition
                 if (selectedView == "underwater") { start = new Vector2((float)sampler.RiverCenter(-17) + 3, -17); heading = -10; }
                 if (selectedView == "wildlife") { start = new Vector2(28, -13); heading = -20; }
             }
+            int capturePosition = Array.IndexOf(launchArgs, "--capture-position");
+            if (Array.IndexOf(launchArgs, "--capture") >= 0 && capturePosition >= 0 && capturePosition + 2 < launchArgs.Length)
+            {
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                double x = double.Parse(launchArgs[capturePosition + 1], culture), z = double.Parse(launchArgs[capturePosition + 2], culture);
+                if (!double.IsFinite(x) || !double.IsFinite(z) || Math.Abs(x) > 1000000 || Math.Abs(z) > 1000000)
+                    throw new ArgumentException("Invalid landscape capture coordinates.");
+                initialOriginX = Math.Floor(x / worldSettings.ChunkSize) * worldSettings.ChunkSize;
+                initialOriginZ = Math.Floor(z / worldSettings.ChunkSize) * worldSettings.ChunkSize;
+                start = new Vector2((float)(x - initialOriginX), (float)(z - initialOriginZ));
+                int captureHeading = Array.IndexOf(launchArgs, "--capture-heading");
+                if (captureHeading >= 0 && captureHeading + 1 < launchArgs.Length)
+                    heading = float.Parse(launchArgs[captureHeading + 1], culture);
+                if (!float.IsFinite(heading)) throw new ArgumentException("Invalid landscape capture heading.");
+            }
             var playerObject = new GameObject("Explorer");
-            playerObject.transform.position = new Vector3(start.x, sampler.Height(start.x, start.y) + 0.12f, start.y);
+            playerObject.transform.position = saved != null
+                ? new Vector3((float)(saved.GlobalX - initialOriginX), saved.Height, (float)(saved.GlobalZ - initialOriginZ))
+                : new Vector3(start.x, sampler.Height(start.x + initialOriginX, start.y + initialOriginZ) + 0.12f, start.y);
             playerObject.transform.rotation = Quaternion.Euler(0, heading, 0);
             playerObject.AddComponent<CharacterController>();
             cameraView = new GameObject("First person view").AddComponent<Camera>();
@@ -113,13 +141,14 @@ namespace ForestExpedition
                     + " worldLayer=1 playerLayer=" + ExplorerBody.RenderingLayer + " frameLightLayers=true");
             }
             world = new GameObject("Streamed forest").AddComponent<ForestWorld>();
-            world.Initialize(worldSettings, assets, playerObject.transform, cameraView);
+            world.Initialize(worldSettings, assets, playerObject.transform, cameraView, initialOriginX, initialOriginZ, sampler);
             world.EnsureAt(playerObject.transform.position);
             explorer.Respawning += world.EnsureAt;
             explorer.IsWaterAtPosition = world.IsWaterAt;
             world.OriginShifted += explorer.ShiftOrigin;
             hud = gameObject.AddComponent<ExplorerHud>();
             hud.Initialize(explorer);
+            gameObject.AddComponent<ForestAcoustics>().Initialize(cameraView.transform);
             var ambience = gameObject.AddComponent<ForestAmbience>();
             ambience.Initialize(explorer.transform, world);
             var effects = gameObject.AddComponent<WorldImpactEffects>();
@@ -137,15 +166,35 @@ namespace ForestExpedition
             world.NoiseEmitted += wildlife.Startle;
             gameObject.AddComponent<LeafLitter>().Initialize(world, explorer, assets.BirchLeafMaterial);
             gameObject.AddComponent<ForestWeather>().Initialize(cameraView, explorer, world, assets.RippleMaterial);
-            if (selectedView == "underwater")
+            var survival = gameObject.AddComponent<SurvivalController>();
+            survival.Initialize(world, explorer); survival.SetSimulationEnabled(!inspection);
+            gameObject.AddComponent<ExplorerStressPresentation>().Initialize(explorer, survival, !inspection);
+            explorer.TryWorldInteraction = survival.TryInteract;
+            explorer.WorldInteractionPrompt = () => survival.InteractionPrompt;
+            var progress = gameObject.AddComponent<ExpeditionProgress>();
+            progress.Initialize(world, explorer, survival, saved, loadStatus, !inspection);
+            var fieldInterface = gameObject.AddComponent<ExpeditionInterface>();
+            fieldInterface.Initialize(explorer, world, survival, progress, hud);
+            hud.OpenSettings = () => fieldInterface.Open(ExpeditionInterface.Page.Settings);
+            if (selectedView == "underwater" && saved == null)
             {
                 explorer.Teleport(new Vector3(start.x, -2.9f, start.y));
                 explorer.SetViewAngles(heading, 7);
             }
-            if (selectedView == "body") explorer.SetViewAngles(heading, 78);
-            if (selectedView == "rifle") explorer.SelectWeapon(true);
+            if (selectedView == "body" && saved == null) explorer.SetViewAngles(heading, 85);
+            if (selectedView == "rifle" && saved == null) explorer.SelectWeapon(true);
             Debug.Log("FOREST_STARTED seed=" + worldSettings.Seed + " graphics=" + SystemInfo.graphicsDeviceName);
-            if (FirstPersonSmokeTest.IsRequested)
+            if (ProgressSmokeTest.IsRequested)
+                gameObject.AddComponent<ProgressSmokeTest>().Initialize(world, explorer, survival, progress, fieldInterface);
+            else if (SurvivalSmokeTest.IsRequested)
+                gameObject.AddComponent<SurvivalSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (SurfaceSmokeTest.IsRequested)
+                gameObject.AddComponent<SurfaceSmokeTest>().Initialize(world, explorer);
+            else if (AcousticSmokeTest.IsRequested)
+                gameObject.AddComponent<AcousticSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (OpticSmokeTest.IsRequested)
+                gameObject.AddComponent<OpticSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (FirstPersonSmokeTest.IsRequested)
                 gameObject.AddComponent<FirstPersonSmokeTest>().Initialize(world, explorer, cameraView);
             else if (ImpactSmokeTest.IsRequested)
                 gameObject.AddComponent<ImpactSmokeTest>().Initialize(world, explorer, cameraView);

@@ -28,13 +28,17 @@ namespace ForestExpedition.Rendering
         private Texture2D rainTexture;
         private Texture2D bubbleTexture;
         private RecordedAmbientLoop lightRainAudio, heavyRainAudio;
+        private readonly AudioLowPassFilter[] rainShelterFilters = new AudioLowPassFilter[4];
+        private bool sheltered;
         private DistantStorm storm;
         private AudioSource immersionAudio;
         private AudioClip waterClip;
         private AudioLowPassFilter listenerFilter;
         private Volume immersionVolume;
         private VolumeProfile immersionProfile;
-        private float intensity;
+        private float intensity, rainCeiling;
+        private double simulationSeconds;
+        private bool externalClock;
         private float immersion;
         private float nextRing;
         private float nextBreath;
@@ -44,6 +48,21 @@ namespace ForestExpedition.Rendering
         public bool IsUnderwater { get; private set; }
         public static Vector3 WindVelocity { get; private set; } = new Vector3(3, 0, 1.5f);
         public static float GustStrength { get; private set; } = 0.35f;
+        public static WeatherConditions Conditions { get; private set; } = WeatherTimeline.Sample(0);
+        public float RainIntensity => intensity;
+        public double AirTemperatureC => Conditions.AirTemperatureC;
+        public static float ShelterAmount { get; private set; }
+        public float RainHighFrequencyCutoff => rainShelterFilters[0] != null ? rainShelterFilters[0].cutoffFrequency : 22000;
+        public float RainParticlesPerSecond => rain != null ? rain.emission.rateOverTime.constant : 0;
+        public void SetShelter(bool value) { sheltered = value; }
+
+        /// <summary>Survival supplies its saved active-play clock; no weather time accrues while paused.</summary>
+        public void SetSimulationTime(double elapsedSeconds)
+        {
+            Conditions = WeatherTimeline.Sample(elapsedSeconds, rainCeiling);
+            simulationSeconds = elapsedSeconds; externalClock = true;
+            ApplyConditions();
+        }
 
         public void Initialize(Camera camera, FirstPersonExplorer player, ForestWorld forest, Material effectMaterial)
         {
@@ -52,7 +71,9 @@ namespace ForestExpedition.Rendering
             explorer = player != null ? player : throw new ArgumentNullException(nameof(player));
             world = forest != null ? forest : throw new ArgumentNullException(nameof(forest));
             if (effectMaterial == null) throw new ArgumentNullException(nameof(effectMaterial));
-            intensity = ReadRainIntensity();
+            rainCeiling = intensity = ReadRainIntensity();
+            Conditions = WeatherTimeline.Sample(0, rainCeiling);
+            ShelterAmount = 0;
             rainTexture = CreateParticleTexture(false);
             bubbleTexture = CreateParticleTexture(true);
             rainMaterial = CreateEffectMaterial(effectMaterial, "Blue-hour rain droplets", rainTexture, new Color(0.3f, 0.36f, 0.44f, 0.24f));
@@ -68,6 +89,7 @@ namespace ForestExpedition.Rendering
             storm.Initialize(cameraView, world, intensity);
             world.OriginShifted += ShiftOrigin;
             initialized = true;
+            ApplyConditions();
         }
 
         private void CreateRain()
@@ -200,6 +222,14 @@ namespace ForestExpedition.Rendering
         {
             lightRainAudio = CreateRainLoop("Rain on leaves", "rain_light");
             heavyRainAudio = CreateRainLoop("Gusting sheets of rainfall", "rain_heavy");
+            int filterIndex = 0;
+            foreach (RecordedAmbientLoop loop in new[] { lightRainAudio, heavyRainAudio })
+                foreach (AudioSource source in loop.GetComponentsInChildren<AudioSource>())
+                {
+                    var filter = source.gameObject.AddComponent<AudioLowPassFilter>();
+                    filter.cutoffFrequency = 22000; filter.lowpassResonanceQ = 1;
+                    rainShelterFilters[filterIndex++] = filter;
+                }
             var node = new GameObject("Immersion and breath sound");
             node.transform.SetParent(transform, false);
             immersionAudio = node.AddComponent<AudioSource>();
@@ -237,7 +267,10 @@ namespace ForestExpedition.Rendering
             immersionVolume.weight = immersion;
             rainRenderer.enabled = !IsUnderwater;
             rain.transform.position = eye + Vector3.up * 11f;
-            float audibleRain = intensity * (1 - immersion * 0.85f);
+            ShelterAmount = Mathf.MoveTowards(ShelterAmount, sheltered ? 1 : 0, Time.deltaTime * 2);
+            foreach (AudioLowPassFilter filter in rainShelterFilters)
+                if (filter != null) filter.cutoffFrequency = Mathf.Lerp(22000, 3200, ShelterAmount);
+            float audibleRain = intensity * (1 - immersion * 0.85f) * Mathf.Lerp(1, 0.68f, ShelterAmount);
             lightRainAudio.Gain = audibleRain * Mathf.Lerp(0.3f, 0.16f, GustStrength);
             heavyRainAudio.Gain = audibleRain * Mathf.Lerp(0.06f, 0.28f, GustStrength);
             if (IsUnderwater && !explorer.IsPaused && Time.time >= nextBreath)
@@ -253,17 +286,27 @@ namespace ForestExpedition.Rendering
 
         private void UpdateGusts()
         {
-            float broad = Mathf.PerlinNoise(Time.time * 0.045f, 61.4f);
-            float detail = Mathf.PerlinNoise(Time.time * 0.19f, 16.7f);
-            float target = Mathf.Clamp01((broad * 0.78f + detail * 0.22f - 0.24f) * 1.9f);
-            GustStrength = Mathf.Lerp(GustStrength, target, 1 - Mathf.Exp(-Time.deltaTime * 0.8f));
-            float angle = 0.45f + Mathf.Sin(Time.time * 0.017f) * 0.25f;
-            WindVelocity = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * Mathf.Lerp(2.8f, 9.5f, GustStrength);
+            if (!externalClock && !explorer.IsPaused && explorer.HasStarted)
+            {
+                simulationSeconds += Time.deltaTime;
+                Conditions = WeatherTimeline.Sample(simulationSeconds, rainCeiling);
+            }
+            ApplyConditions();
+        }
+
+        private void ApplyConditions()
+        {
+            intensity = (float)Conditions.Rain;
+            GustStrength = (float)Conditions.Gust;
+            float angle = (float)Conditions.WindHeadingRadians;
+            WindVelocity = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (float)Conditions.WindSpeed;
+            if (!initialized) return;
             var velocity = rain.velocityOverLifetime;
             velocity.x = WindVelocity.x;
             velocity.z = WindVelocity.z;
             var emission = rain.emission;
             emission.rateOverTime = intensity * Mathf.Lerp(1100, 1800, GustStrength);
+            storm.SetRainStrength(intensity);
         }
 
         private void UpdateRings(Vector3 eye)

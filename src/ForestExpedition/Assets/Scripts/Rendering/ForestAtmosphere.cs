@@ -14,6 +14,13 @@ namespace ForestExpedition.Rendering
         private VolumeProfile profile;
         private Fog stormFog;
         private float mistDistance;
+        private HDRISky stormSky;
+        private Light sunLight;
+        private WaterSurface riverSurface;
+        private float skyLux, waterWind, nextSkyUpdate, nextWaterUpdate;
+        public float FogDistance => stormFog != null ? stormFog.meanFreePath.value : 0;
+        public float SkyIlluminance => stormSky != null ? stormSky.desiredLuxValue.value : 0;
+        public float WaterRippleWind => riverSurface != null ? riverSurface.ripplesWindSpeed : 0;
 
         public static ForestAtmosphere Create(Camera camera, Transform viewer)
         {
@@ -36,7 +43,8 @@ namespace ForestExpedition.Rendering
 
         private static void ConfigureCamera(Camera camera, Transform viewer)
         {
-            camera.nearClipPlane = 0.08f;
+            // The explorer owns close camera clearance for its physical body
+            // and equipment. Atmosphere setup must preserve that projection.
             camera.farClipPlane = 550f;
             camera.allowHDR = true;
             camera.allowMSAA = false;
@@ -74,9 +82,10 @@ namespace ForestExpedition.Rendering
             var sunObject = new GameObject("Last light through rain clouds");
             sunObject.transform.SetParent(transform, false);
             sunObject.transform.rotation = Quaternion.Euler(
-                RenderingArgument("--sun-elevation", 10f, 1f, 85f),
+                RenderingArgument("--sun-elevation", 5f, 1f, 85f),
                 RenderingArgument("--sun-azimuth", -42f, -180f, 180f), 0f);
             var sun = sunObject.AddComponent<Light>();
+            sunLight = sun;
             sun.type = LightType.Directional;
             sun.color = Color.white;
             sun.useColorTemperature = true;
@@ -102,7 +111,7 @@ namespace ForestExpedition.Rendering
             var fill = node.AddComponent<Light>();
             fill.type = LightType.Directional;
             fill.color = new Color(0.63f, 0.79f, 1f);
-            fill.intensity = RenderingArgument("--sky-fill", 40f, 0f, 3000f);
+            fill.intensity = RenderingArgument("--sky-fill", 24f, 0f, 3000f);
             fill.shadows = LightShadows.None;
             var additional = node.AddComponent<HDAdditionalLightData>();
             additional.interactsWithSky = false;
@@ -156,11 +165,13 @@ namespace ForestExpedition.Rendering
                 if (cubemap == null) throw new InvalidOperationException("The overcast HDR cubemap is missing; run ForestAssetPreparation.PrepareSky.");
                 environment.skyType.Override((int)SkyType.HDRI);
                 var sky = profile.Add<HDRISky>(true);
+                stormSky = sky;
                 sky.hdriSky.Override(cubemap);
                 sky.skyIntensityMode.Override(SkyIntensityMode.Lux);
                 // Cosine-weighted integration of the pinned 2K HDR source, recorded in sky-manifest.json.
                 sky.upperHemisphereLuxValue.Override(4.669882f);
-                sky.desiredLuxValue.Override(RenderingArgument("--sky-lux", 500f, 20f, 10000f));
+                skyLux = RenderingArgument("--sky-lux", 220f, 20f, 10000f);
+                sky.desiredLuxValue.Override(skyLux);
                 sky.rotation.Override(130);
                 sky.distortionMode.Override(HDRISky.DistortionMode.Procedural);
                 sky.upperHemisphereOnly.Override(true);
@@ -185,7 +196,7 @@ namespace ForestExpedition.Rendering
             color.colorFilter.Override(new Color(0.8f, 0.9f, 1f));
 
             var indirect = profile.Add<IndirectLightingController>(true);
-            indirect.indirectDiffuseLightingMultiplier.Override(RenderingArgument("--ambient-light", 1.8f, 0f, 8f));
+            indirect.indirectDiffuseLightingMultiplier.Override(RenderingArgument("--ambient-light", 1.4f, 0f, 8f));
             indirect.reflectionLightingMultiplier.Override(1.15f);
 
             var fog = profile.Add<Fog>(true);
@@ -230,6 +241,7 @@ namespace ForestExpedition.Rendering
             waterObject.transform.SetParent(transform, false);
             waterObject.transform.position = new Vector3(0f, WaterLevel, 0f);
             var water = waterObject.AddComponent<WaterSurface>();
+            riverSurface = water;
             water.surfaceType = WaterSurfaceType.OceanSeaLake;
             water.geometryType = WaterGeometryType.Infinite;
             water.repetitionSize = 180f;
@@ -239,7 +251,8 @@ namespace ForestExpedition.Rendering
             water.largeBand1Multiplier = 0.18f;
             water.ripples = true;
             water.ripplesMotionMode = WaterPropertyOverrideMode.Custom;
-            water.ripplesWindSpeed = RenderingArgument("--water-wind", 13f, 0f, 30f);
+            waterWind = RenderingArgument("--water-wind", 13f, 0f, 30f);
+            water.ripplesWindSpeed = waterWind;
             water.ripplesOrientationValue = 35f;
             water.timeMultiplier = 0.65f;
             water.refractionColor = new Color(0.3f, 0.61f, 0.51f);
@@ -273,7 +286,26 @@ namespace ForestExpedition.Rendering
             // Fog can vary without invalidating HDRP's sky cubemap hash. Cloud profile
             // mutations here used to regenerate the ambient/reflection sky every frame.
             if (stormFog != null)
-                stormFog.meanFreePath.value = mistDistance * Mathf.Lerp(1.08f, 0.87f, ForestWeather.GustStrength);
+                stormFog.meanFreePath.value = mistDistance * (float)ForestWeather.Conditions.FogDistanceScale
+                    * Mathf.Lerp(1.08f, 0.87f, ForestWeather.GustStrength);
+            // Mutating HDRI intensity invalidates its ambient/reflection cubemap. Match the
+            // existing four-second sky refresh; never regenerate it at the display frame rate.
+            if (Time.unscaledTime >= nextSkyUpdate)
+            {
+                nextSkyUpdate = Time.unscaledTime + 4;
+                float illumination = (float)ForestWeather.Conditions.IlluminationScale;
+                if (stormSky != null) stormSky.desiredLuxValue.value = skyLux * illumination;
+                if (sunLight != null) sunLight.intensity = 450 * illumination;
+            }
+            // Wind affects HDRP's native water spectrum, so only change its parameters as
+            // the broad weather front moves, rather than on every short foliage gust.
+            if (riverSurface != null && Time.unscaledTime >= nextWaterUpdate)
+            {
+                nextWaterUpdate = Time.unscaledTime + 8;
+                float agitation = (float)ForestWeather.Conditions.WaterAgitation;
+                riverSurface.ripplesWindSpeed = Mathf.Clamp(waterWind * agitation, 0, 30);
+                riverSurface.largeWindSpeed = 10 * agitation;
+            }
         }
 
         private static float RenderingArgument(string name, float fallback, float minimum, float maximum)

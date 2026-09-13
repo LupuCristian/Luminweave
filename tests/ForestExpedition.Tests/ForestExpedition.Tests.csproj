@@ -9,9 +9,21 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/WorldSampler.cs" Link="WorldSampler.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/WorldGenerationSnapshot.cs" Link="WorldGenerationSnapshot.cs" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/ExplorerVitals.cs" Link="ExplorerVitals.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/ExplorerStress.cs" Link="ExplorerStress.cs" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/BallisticMotion.cs" Link="BallisticMotion.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Player/BallisticAtmosphere.cs" Link="BallisticAtmosphere.cs" />
     <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/WildlifeAwareness.cs" Link="WildlifeAwareness.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/SurvivalContracts.cs" Link="SurvivalContracts.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/SurvivalInventory.cs" Link="SurvivalInventory.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/SurvivalState.cs" Link="SurvivalState.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/SurvivalMetrics.cs" Link="SurvivalMetrics.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/SurvivalSession.cs" Link="SurvivalSession.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Survival/HabitatHarvestIdentity.cs" Link="HabitatHarvestIdentity.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Rendering/WeatherTimeline.cs" Link="WeatherTimeline.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/World/ExplorationMap.cs" Link="ExplorationMap.cs" />
+    <Compile Include="../../src/ForestExpedition/Assets/Scripts/Persistence/AtomicSaveFile.cs" Link="AtomicSaveFile.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

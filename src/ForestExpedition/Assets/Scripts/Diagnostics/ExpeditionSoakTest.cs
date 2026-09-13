@@ -24,6 +24,12 @@ namespace ForestExpedition.Diagnostics
             public float walkedMeters, underwaterSeconds, sprintingSeconds, finalHealth, finalStamina, finalBreath;
             public int sampledFrames, chunkTransitions, rebases, diagnosticTeleports, peakChunks, managedErrors;
             public int shotsFired, peakProjectiles, lightningEvents, thunderEvents;
+            public int navigationProbes, avoidanceDecisions, stallRecoveries;
+            public float blockedMovementSeconds;
+            public float variedTerrainMetres;
+            public double maximumGeographyBlend;
+            public bool variedTerrainTraversed;
+            public string coverCapture, frontierCapture;
             public long peakUnityAllocatedBytes, peakManagedBytes;
             public float minimumAverageFps = 45, maximumP95FrameMilliseconds = 50;
             public long maximumUnityAllocatedBytes = 6L * 1024 * 1024 * 1024;
@@ -44,6 +50,13 @@ namespace ForestExpedition.Diagnostics
         private double previousX, previousZ;
         private int previousChunkX, previousChunkZ;
         private float frameSeconds, longestFrame;
+        private CharacterController motor;
+        private readonly RaycastHit[] navigationHits = new RaycastHit[24];
+        private static readonly float[] BypassAngles = { 0, 35, -35, 70, -70, 105, -105, 150, -150, 180 };
+        private Vector3 navigationDirection, recoveryDirection;
+        private float nextNavigationProbe, nextProgressCheck, bypassUntil, recoveryUntil;
+        private double progressX, progressZ;
+        private int bypassSide;
 
         public static bool IsRequested => Array.IndexOf(Environment.GetCommandLineArgs(), "--soak-report") >= 0;
 
@@ -52,6 +65,8 @@ namespace ForestExpedition.Diagnostics
             if (initialized) throw new InvalidOperationException("A soak run is already active.");
             world = forest != null ? forest : throw new ArgumentNullException(nameof(forest));
             explorer = player != null ? player : throw new ArgumentNullException(nameof(player));
+            motor = player.GetComponent<CharacterController>();
+            if (motor == null) throw new InvalidOperationException("Soak navigation requires the production character capsule.");
             cameraView = camera != null ? camera : throw new ArgumentNullException(nameof(camera));
             string[] arguments = Environment.GetCommandLineArgs();
             int pathIndex = Array.IndexOf(arguments, "--soak-report");
@@ -128,12 +143,13 @@ namespace ForestExpedition.Diagnostics
                 && report.p95FrameMilliseconds <= report.maximumP95FrameMilliseconds;
             report.memoryBudgetPassed = report.peakUnityAllocatedBytes <= report.maximumUnityAllocatedBytes
                 && report.peakManagedBytes <= report.maximumManagedBytes;
+            report.variedTerrainTraversed = world.Sampler.GenerationVersion < 2 || report.variedTerrainMetres > 30;
             report.passed = string.IsNullOrEmpty(report.error) && errors.Count == 0
                 && report.elapsedSeconds >= report.requestedSeconds - 0.1f && report.walkedMeters > 100
                 && report.underwaterSeconds > 1 && report.chunkTransitions >= 2 && report.rebases > 0
                 && report.peakChunks <= 81 && report.positionRestored && report.pauseRestored && report.weaponSelectionRestored && explorer.Vitals.IsAlive
                 && report.shotsFired >= 6 && report.peakProjectiles > 0
-                && report.performancePassed && report.memoryBudgetPassed;
+                && report.performancePassed && report.memoryBudgetPassed && report.variedTerrainTraversed;
             report.status = report.passed ? "passed" : "failed";
             WriteReport();
             Debug.Log("FOREST_SOAK " + JsonUtility.ToJson(report));
@@ -168,6 +184,16 @@ namespace ForestExpedition.Diagnostics
                 if (!explorer.Vitals.IsAlive) throw new InvalidOperationException("The explorer did not survive traversal.");
                 float elapsed = Time.realtimeSinceStartup - startedAt;
                 float phase = elapsed / report.requestedSeconds;
+                if (phase >= 0.22f && report.coverCapture == null)
+                {
+                    report.coverCapture = Path.Combine(Path.GetDirectoryName(outputPath), Path.GetFileNameWithoutExtension(outputPath) + "-cover.png");
+                    ScreenCapture.CaptureScreenshot(report.coverCapture);
+                }
+                if (phase >= 0.78f && report.frontierCapture == null)
+                {
+                    report.frontierCapture = Path.Combine(Path.GetDirectoryName(outputPath), Path.GetFileNameWithoutExtension(outputPath) + "-frontier.png");
+                    ScreenCapture.CaptureScreenshot(report.frontierCapture);
+                }
                 if (phase >= 0.64f && !rebased)
                 {
                     // This one explicit teleport stresses coordinate rebasing. It is excluded from walkedMeters.
@@ -180,6 +206,8 @@ namespace ForestExpedition.Diagnostics
                     previousX = distantX;
                     previousZ = distantZ;
                     report.diagnosticTeleports++;
+                    nextProgressCheck = Time.realtimeSinceStartup + 1;
+                    progressX = distantX; progressZ = distantZ; nextNavigationProbe = 0; recoveryUntil = 0; bypassSide = 0;
                     rebased = true;
                 }
 
@@ -228,17 +256,81 @@ namespace ForestExpedition.Diagnostics
             double targetX = world.Sampler.RiverCenter(targetZ);
             if (!river) targetX += world.Sampler.RiverHalfWidth(targetZ) + 22 + Math.Sin(elapsed * 0.24) * 2;
             Vector3 direction = new Vector3((float)(targetX - world.OriginX) - current.x, 0, (float)(targetZ - world.OriginZ) - current.z).normalized;
-            if (Physics.SphereCast(current + Vector3.up * 0.85f, 0.32f, direction, out RaycastHit obstacle,
-                2.4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !(obstacle.collider is TerrainCollider))
-            {
-                Vector3 tangent = Vector3.Cross(Vector3.up, obstacle.normal);
-                if (Vector3.Dot(tangent, direction) < 0) tangent = -tangent;
-                direction = (tangent + direction * 0.3f).normalized;
-            }
+            direction = Navigate(direction);
             float heading = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg + Mathf.Sin(elapsed * 0.15f) * 32;
             explorer.SetViewAngles(heading, river ? (descend ? 20 : ascend ? -15 : 5) : 4 + Mathf.Sin(elapsed * 0.11f) * 7);
             Vector2 movement = new Vector2(Vector3.Dot(explorer.transform.right, direction), Vector3.Dot(explorer.transform.forward, direction));
             ExplorerInput.SetDiagnosticInput(movement, Vector2.zero, sprint, descend, ascend);
+        }
+
+        private Vector3 Navigate(Vector3 desired)
+        {
+            float now = Time.realtimeSinceStartup;
+            double x = explorer.transform.position.x + world.OriginX, z = explorer.transform.position.z + world.OriginZ;
+            if (nextProgressCheck == 0) { nextProgressCheck = now + 1; progressX = x; progressZ = z; }
+            if (now >= nextProgressCheck)
+            {
+                double dx = x - progressX, dz = z - progressZ;
+                if (dx * dx + dz * dz < 0.2f * 0.2f)
+                {
+                    report.blockedMovementSeconds += 1; report.stallRecoveries++;
+                    // A physical retreat escapes initial contact/concave roots;
+                    // it is normal motor input and contributes only actual travel.
+                    recoveryDirection = -(navigationDirection.sqrMagnitude > 0.1f ? navigationDirection : desired);
+                    recoveryUntil = now + 0.65f; bypassSide = -bypassSide; bypassUntil = now + 2;
+                }
+                progressX = x; progressZ = z; nextProgressCheck = now + 1;
+            }
+            if (now < recoveryUntil) return recoveryDirection;
+            if (now < nextNavigationProbe && navigationDirection.sqrMagnitude > 0.1f) return navigationDirection;
+            nextNavigationProbe = now + 0.12f;
+            const float horizon = 2.8f;
+            float directClearance = CapsuleClearance(desired, horizon);
+            if (directClearance >= horizon - 0.03f)
+            {
+                navigationDirection = desired;
+                if (now > bypassUntil) bypassSide = 0;
+                return navigationDirection;
+            }
+            report.avoidanceDecisions++;
+            float best = float.NegativeInfinity, selectedAngle = 0;
+            Vector3 selected = -desired;
+            foreach (float angle in BypassAngles)
+            {
+                Vector3 candidate = Quaternion.Euler(0, angle, 0) * desired;
+                float clearance = angle == 0 ? directClearance : CapsuleClearance(candidate, horizon);
+                float score = clearance / horizon * 2.2f + Vector3.Dot(candidate, desired) * 1.2f
+                    + Vector3.Dot(candidate, navigationDirection) * 0.25f;
+                if (clearance < 0.7f) score -= 4;
+                if (bypassSide != 0 && now < bypassUntil && angle * bypassSide < 0) score -= 0.7f;
+                if (score <= best) continue;
+                best = score; selected = candidate; selectedAngle = angle;
+            }
+            if (Mathf.Abs(selectedAngle) > 1 && (bypassSide == 0 || now >= bypassUntil))
+            { bypassSide = selectedAngle > 0 ? 1 : -1; bypassUntil = now + 1.5f; }
+            navigationDirection = selected; return selected;
+        }
+
+        private float CapsuleClearance(Vector3 direction, float distance)
+        {
+            // Match the motor's full height, including the low root contact area
+            // that the former chest-height sphere never tested. Keep all hits so
+            // a terrain hit cannot conceal a trunk farther along the same probe.
+            Vector3 center = motor.transform.TransformPoint(motor.center);
+            float straight = Mathf.Max(0, motor.height * 0.5f - motor.radius);
+            Vector3 up = motor.transform.up * straight;
+            int count = Physics.CapsuleCastNonAlloc(center - up, center + up, motor.radius,
+                direction, navigationHits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            report.navigationProbes++;
+            if (count == navigationHits.Length) return 0;
+            float clearance = distance;
+            for (int i = 0; i < count; i++)
+            {
+                Collider obstacle = navigationHits[i].collider;
+                if (obstacle == null || obstacle is TerrainCollider || obstacle.transform.IsChildOf(explorer.transform)) continue;
+                clearance = Mathf.Min(clearance, navigationHits[i].distance);
+            }
+            return clearance;
         }
 
         private void MeasureFrame()
@@ -255,7 +347,11 @@ namespace ForestExpedition.Diagnostics
             double absoluteX = explorer.transform.position.x + world.OriginX;
             double absoluteZ = explorer.transform.position.z + world.OriginZ;
             double dx = absoluteX - previousX, dz = absoluteZ - previousZ;
-            report.walkedMeters += (float)Math.Sqrt(dx * dx + dz * dz);
+            float travelled = (float)Math.Sqrt(dx * dx + dz * dz);
+            report.walkedMeters += travelled;
+            double blend = world.Sampler.GenerationBlend(absoluteZ);
+            report.maximumGeographyBlend = Math.Max(report.maximumGeographyBlend, blend);
+            if (blend >= 0.99) report.variedTerrainMetres += travelled;
             previousX = absoluteX;
             previousZ = absoluteZ;
             int chunkX = WorldSampler.ChunkIndex(absoluteX, 96), chunkZ = WorldSampler.ChunkIndex(absoluteZ, 96);

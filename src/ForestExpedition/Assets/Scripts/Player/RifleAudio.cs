@@ -1,40 +1,49 @@
 using UnityEngine;
+using ForestExpedition.Rendering;
 
 namespace ForestExpedition.Player
 {
     /// <summary>Finite recorded report, outdoor tail and mechanical voices; no per-shot allocations.</summary>
     public sealed class RifleAudio : MonoBehaviour
     {
-        public const int ExpectedRecordedClipCount = 11;
-        private const int ReportVoices = 4, TailVoices = 4, HandlingVoices = 2, ActionVoices = 2;
+        public const int ExpectedRecordedClipCount = 12;
+        // Seven voices preserve 640 ms reports at the 100 ms firing interval.
+        private const int ReportVoices = 7, TailVoices = 4, HandlingVoices = 2, CyclingVoices = 2;
         private readonly AudioSource[] reports = new AudioSource[ReportVoices];
         private readonly AudioSource[] tails = new AudioSource[TailVoices];
         private readonly AudioSource[] handling = new AudioSource[HandlingVoices];
-        private readonly AudioSource[] actions = new AudioSource[ActionVoices];
+        private readonly AudioSource[] cycling = new AudioSource[CyclingVoices];
+        private readonly WeaponAudioMeter[] cyclingMeters = new WeaponAudioMeter[CyclingVoices];
         private readonly bool[] pausedHandling = new bool[HandlingVoices];
         private readonly WeaponAudioMeter[] reportMeters = new WeaponAudioMeter[ReportVoices];
         private readonly WeaponAudioMeter[] handlingMeters = new WeaponAudioMeter[HandlingVoices];
         private readonly WeaponAudioMeter[] tailMeters = new WeaponAudioMeter[TailVoices];
-        private readonly AudioClip[] reportClips = new AudioClip[3];
+        private readonly WeaponReportEnvelope[] reportEnvelopes = new WeaponReportEnvelope[ReportVoices];
+        private readonly WeaponReportEnvelope[] reflectionEnvelopes = new WeaponReportEnvelope[TailVoices];
+        private readonly AcousticEmitter[] reflectionEmitters = new AcousticEmitter[TailVoices];
+        private readonly AudioClip[] reportClips = new AudioClip[5];
         private readonly AudioClip[] tailClips = new AudioClip[2];
         private readonly AudioClip[] handlingClips = new AudioClip[4];
-        private readonly AudioClip[] actionClips = new AudioClip[2];
         private readonly float[] cueTimes = { 0.12f, 1.27f, 1.54f, 1.77f };
         private readonly System.Random variation = new System.Random(5179);
-        private AudioClip fallbackReport, fallbackHandling;
+        private AudioClip fallbackReport, fallbackHandling, cyclingClip;
         private int shotCursor, handlingCursor, tailCursor, nextCue, previousReport = -1;
         private bool reflectionPending;
-        private double reflectionTime;
-        private Vector3 reflectionPosition;
-        private int reflectionVariant;
+        private System.Action<AcousticReflection, AcousticReflection> reflectionReceiver;
         public int RecordedClipCount { get; private set; }
         public int PlayedReports { get; private set; }
         public int PlayedHandlingCues { get; private set; }
-        public int PlayedMechanicalShots { get; private set; }
+        public int ScheduledCycles { get; private set; }
+        public int ActiveCyclingVoices => Playing(cycling);
+        public float CyclingPeak => Maximum(cyclingMeters, false);
+        public float CyclingRms => Maximum(cyclingMeters, true);
         public int PlayedReflections { get; private set; }
         public bool ReflectionPending => reflectionPending;
-        public int VoiceCapacity => ReportVoices + TailVoices + HandlingVoices + ActionVoices;
-        public int ActiveVoices => Playing(reports) + Playing(tails) + Playing(handling) + Playing(actions);
+        public int LastReflectionCount { get; private set; }
+        public AcousticReflection PrimaryReflection { get; private set; }
+        public AcousticReflection SecondaryReflection { get; private set; }
+        public int VoiceCapacity => ReportVoices + TailVoices + HandlingVoices + CyclingVoices;
+        public int ActiveVoices => Playing(reports) + Playing(tails) + Playing(handling) + Playing(cycling);
         public float ShotPeak => Maximum(reportMeters, false);
         public float ShotRms => Maximum(reportMeters, true);
         public float HandlingPeak => Maximum(handlingMeters, false);
@@ -57,22 +66,32 @@ namespace ForestExpedition.Player
             for (var i = 0; i < tailClips.Length; i++) tailClips[i] = Load("reflection0" + (i + 1));
             handlingClips[0] = Load("magazine_out"); handlingClips[1] = Load("magazine_in");
             handlingClips[2] = Load("bolt_back"); handlingClips[3] = Load("bolt_forward");
-            actionClips[0] = Load("mechanism01"); actionClips[1] = Load("mechanism02");
+            cyclingClip = Load("cycling_action");
             for (var i = 0; i < reports.Length; i++)
             {
-                reports[i] = CreateVoice("Recorded report " + i, 0.12f, 2, 90);
+                reports[i] = CreateVoice("Recorded report " + i, 0, 2, 90);
+                reportEnvelopes[i] = reports[i].gameObject.AddComponent<WeaponReportEnvelope>();
+                reportEnvelopes[i].Initialize(AudioSettings.outputSampleRate);
                 reportMeters[i] = reports[i].gameObject.AddComponent<WeaponAudioMeter>();
             }
             for (var i = 0; i < tails.Length; i++)
             {
-                tails[i] = CreateVoice("Outdoor reflection " + i, 0.95f, 5, 110);
+                tails[i] = CreateVoice("Outdoor reflection " + i, 1, 25, 320);
+                reflectionEmitters[i] = tails[i].GetComponent<AcousticEmitter>();
+                reflectionEnvelopes[i] = tails[i].gameObject.AddComponent<WeaponReportEnvelope>();
+                reflectionEnvelopes[i].Initialize(AudioSettings.outputSampleRate);
                 tailMeters[i] = tails[i].gameObject.AddComponent<WeaponAudioMeter>();
             }
-            for (var i = 0; i < actions.Length; i++) actions[i] = CreateVoice("Quiet recorded cycling " + i, 0.05f, 1, 10);
+            reflectionReceiver = ReceiveReflections;
             for (var i = 0; i < handling.Length; i++)
             {
                 handling[i] = CreateVoice("Mechanical handling " + i, 0, 1, 8);
                 handlingMeters[i] = handling[i].gameObject.AddComponent<WeaponAudioMeter>();
+            }
+            for (var i = 0; i < cycling.Length; i++)
+            {
+                cycling[i] = CreateVoice("Recorded receiver cycle " + i, 0, 1, 8);
+                cyclingMeters[i] = cycling[i].gameObject.AddComponent<WeaponAudioMeter>();
             }
         }
 
@@ -89,30 +108,59 @@ namespace ForestExpedition.Player
         {
             var index = shotCursor++;
             var source = reports[index % reports.Length];
-            previousReport = (previousReport + 1 + variation.Next(2)) % reportClips.Length;
-            Play(source, reportClips[previousReport], position, Range(.74f, .78f), Range(.992f, 1.008f));
-            var mechanism = actions[index % actions.Length];
-            mechanism.Stop(); mechanism.clip = actionClips[index % actionClips.Length];
-            mechanism.transform.position = position; mechanism.volume = .085f; mechanism.pitch = 1;
-            mechanism.PlayDelayed(.027f);
-            PlayedMechanicalShots++;
-            // Coalesce the late forest decay after rapid fire. The original report retains its
-            // immediate recorded crack/body; long tails do not accumulate into a second barrage.
-            reflectionPending = true;
-            reflectionTime = AudioSettings.dspTime + .19;
-            reflectionVariant = index % tailClips.Length;
-            reflectionPosition = position + right * ((index % 2 == 0 ? -1 : 1) * Range(5, 8));
+            foreach (var envelope in reportEnvelopes) envelope.SoftenPreviousReport();
+            reportEnvelopes[index % reports.Length].BeginReport();
+            previousReport = (previousReport + 1 + variation.Next(reportClips.Length - 1)) % reportClips.Length;
+            Play(source, reportClips[previousReport], position, Range(.98f, 1.0f), Range(.994f, 1.006f));
+            AudioSource cycle = cycling[index % cycling.Length];
+            cycle.Stop(); cycle.clip = cyclingClip; cycle.pitch = 1; cycle.volume = .65f;
+            cycle.transform.position = position;
+            // The recording's rear-stop transient occurs 18.6 ms into the excerpt,
+            // matching the animated receiver's rear-most position about 40 ms after Fire.
+            cycle.PlayScheduled(AudioSettings.dspTime + .022);
+            ScheduledCycles++;
+            // New shots replace not-yet-arrived distant reflections and make room in
+            // already-playing tails. The accepted close report and ambience are untouched.
+            foreach (AcousticEmitter emitter in reflectionEmitters) if (emitter.Pending) emitter.Stop();
+            foreach (WeaponReportEnvelope envelope in reflectionEnvelopes) envelope.SoftenPreviousReport();
+            LastReflectionCount = 0; PrimaryReflection = SecondaryReflection = default;
+            ForestAcoustics acoustics = ForestAcoustics.Current;
+            reflectionPending = acoustics != null && acoustics.RequestReflection(this, position, right,
+                AudioSettings.dspTime, reflectionReceiver);
             PlayedReports++;
         }
 
-        private void Update()
+        private void ReceiveReflections(AcousticReflection first, AcousticReflection second)
         {
-            if (!reflectionPending || AudioSettings.dspTime < reflectionTime) return;
             reflectionPending = false;
-            AudioClip clip = tailClips[reflectionVariant];
+            PrimaryReflection = first; SecondaryReflection = second;
+            LastReflectionCount = (first.Valid ? 1 : 0) + (second.Valid ? 1 : 0);
+            float total = Mathf.Max(1, first.Strength + second.Strength);
+            if (first.Valid) PlayReflection(first, .44f * first.Strength / total);
+            if (second.Valid) PlayReflection(second, .44f * second.Strength / total);
+        }
+
+        private void PlayReflection(AcousticReflection reflection, float gain)
+        {
+            int index = tailCursor++ % tails.Length;
+            AudioClip clip = tailClips[index % tailClips.Length];
             if (clip == null) return;
-            Play(tails[tailCursor++ % tails.Length], clip, reflectionPosition, .15f, Range(.985f, 1.005f));
+            tails[index].transform.position = reflection.Point;
+            reflectionEnvelopes[index].BeginReport();
+            reflectionEmitters[index].PlayReflected(clip, gain, Range(.992f, 1.008f), reflection);
             PlayedReflections++;
+        }
+
+        public void CancelEnvironmentalReflections()
+        {
+            ForestAcoustics.Current?.CancelReflection(this);
+            reflectionPending = false;
+            foreach (AcousticEmitter emitter in reflectionEmitters) if (emitter != null) emitter.Stop();
+        }
+
+        public void CancelCycling()
+        {
+            foreach (AudioSource source in cycling) if (source != null) source.Stop();
         }
 
         public void BeginReload() { CancelReload(); nextCue = 0; }
@@ -161,8 +209,10 @@ namespace ForestExpedition.Player
             foreach (var source in reports) source.transform.position -= shift;
             foreach (var source in tails) source.transform.position -= shift;
             foreach (var source in handling) source.transform.position -= shift;
-            foreach (var source in actions) source.transform.position -= shift;
-            reflectionPosition -= shift;
+            foreach (var source in cycling) source.transform.position -= shift;
+            PrimaryReflection = PrimaryReflection.Shifted(shift);
+            SecondaryReflection = SecondaryReflection.Shifted(shift);
+            ForestAcoustics.Current?.ShiftReflectionRequest(this, shift);
         }
 
         private float Range(float minimum, float maximum) => Mathf.Lerp(minimum, maximum, (float)variation.NextDouble());
@@ -182,13 +232,16 @@ namespace ForestExpedition.Player
             source.minDistance = near; source.maxDistance = far;
             source.rolloffMode = AudioRolloffMode.Logarithmic; source.dopplerLevel = 0;
             source.priority = 70;
+            if (spatialBlend > .5f) node.AddComponent<AcousticEmitter>().Initialize(source);
             return source;
         }
 
         private static void Play(AudioSource source, AudioClip clip, Vector3 position, float volume, float pitch)
         {
             source.Stop(); source.clip = clip; source.volume = volume; source.pitch = pitch;
-            source.transform.position = position; source.Play();
+            source.transform.position = position;
+            var propagation = source.GetComponent<AcousticEmitter>();
+            if (propagation != null) propagation.Play(clip, volume, pitch); else source.Play();
         }
 
         private static float Maximum(WeaponAudioMeter[] meters, bool rms)
@@ -219,6 +272,8 @@ namespace ForestExpedition.Player
 
         private void OnDestroy()
         {
+            CancelEnvironmentalReflections();
+            CancelCycling();
             if (fallbackReport != null) Destroy(fallbackReport);
             if (fallbackHandling != null) Destroy(fallbackHandling);
             // Resources owns recorded clips; destroying them would invalidate other scene consumers.

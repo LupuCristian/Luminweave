@@ -1,10 +1,11 @@
 using ForestExpedition.Player;
+using ForestExpedition.Rendering;
 using UnityEngine;
 
 namespace ForestExpedition.World
 {
-    public enum WildlifeKind { Trout, Raven, Deer }
-    public enum WildlifeActivity { Swimming, Resting, Walking, Grazing, Drinking, Fleeing, Perched, TakingOff, Flying, Gliding, Landing }
+    public enum WildlifeKind { Trout, Raven, Deer, Rabbit }
+    public enum WildlifeActivity { Swimming, Resting, Walking, Grazing, Drinking, Fleeing, Perched, TakingOff, Flying, Gliding, Landing, Foraging }
 
     /// <summary>Habitat movement and graded perception. Anatomy and physical remains have separate owners.</summary>
     public sealed class WildlifeActor : MonoBehaviour
@@ -24,10 +25,20 @@ namespace ForestExpedition.World
         private readonly RaycastHit[] sightHits = new RaycastHit[16];
         private readonly RaycastHit[] groundHits = new RaycastHit[12];
         private readonly Collider[] spawnContacts = new Collider[12];
+        private readonly RaycastHit[] obstacleHits = new RaycastHit[16];
+        private readonly RaycastHit[] overflowObstacleHits = new RaycastHit[64];
         private Vector3 home, target, threat;
         private float nextDecision, nextSense, evidence, phase, gait, speed, bank, flightStarted, nextCall;
+        private float nextForageSearch, forageLandingTime, forageUntil;
+        private Vector3 forageLandingPoint;
+        private bool forageApproach, forageRetryPending;
+        private int forageAttempts;
         private bool perched, drinkingTarget;
+        private float achievedSpeed, stalledSeconds, flightAvoidUntil;
+        private Vector3 flightAvoidDirection, diagnosticDestination;
+        private bool hasDiagnosticDestination;
         private AudioSource voice;
+        private AcousticEmitter acousticVoice;
         private readonly AudioClip[] calls = new AudioClip[3];
         private System.Random random;
         public LivingEntity Life { get; private set; }
@@ -37,6 +48,36 @@ namespace ForestExpedition.World
         public WildlifeActivity Activity { get; private set; }
         public bool ShowcaseFrozen { get; set; }
         public int SpawnRevision => placements;
+        public int PopulationSlot => index;
+        public double HabitatGlobalX => home.x + world.OriginX;
+        public double HabitatGlobalZ => home.z + world.OriginZ;
+        public bool IsHarvested { get; private set; }
+        public float DeathTime { get; private set; }
+        public WildlifeActor ScavengingTarget { get; private set; }
+        public float AchievedSpeed => achievedSpeed;
+        public float GaitCycle => gait;
+        public int ObstacleAvoidanceCount { get; private set; }
+        public int FlightContactCount { get; private set; }
+        public Collider LastAvoidedObstacle { get; private set; }
+        public int ObstacleQueryRetries { get; private set; }
+        public int SaturatedFlightStops { get; private set; }
+        public int ScavengingLandingRetries { get; private set; }
+        public int ScavengingLandingFailures { get; private set; }
+        public Vector3 ScavengingLandingPoint => forageLandingPoint;
+        public Vector3 MovementTarget => target;
+        public Collider LastFlightObstacle { get; private set; }
+
+        /// <summary>Controls intent for native movement witnesses; collision, steering and animation remain live.</summary>
+        public void SetDiagnosticDestination(Vector3 destination)
+        {
+            diagnosticDestination = destination; hasDiagnosticDestination = true;
+            awareness.Reset(); evidence = 0; ShowcaseFrozen = false;
+            flightAvoidUntil = 0; stalledSeconds = 0;
+        }
+
+        public void ClearDiagnosticDestination() { hasDiagnosticDestination = false; nextDecision = 0; }
+
+        public void MarkHarvested() => IsHarvested = true;
 
         public void Initialize(WildlifeKind species, int ordinal, Transform model, ForestWorld forest,
             FirstPersonExplorer player, WildlifePopulation owner = null)
@@ -47,12 +88,14 @@ namespace ForestExpedition.World
             rig = new WildlifeRig(transform, model, world);
             Life = gameObject.AddComponent<LivingEntity>();
             Life.Damaged += OnDamage; Life.Died += Die;
-            if (kind == WildlifeKind.Deer)
+            if (kind == WildlifeKind.Deer || kind == WildlifeKind.Rabbit)
             {
                 feet = gameObject.AddComponent<CharacterController>();
-                feet.center = new Vector3(0, 0.48f, 0);
-                feet.height = 0.95f; feet.radius = 0.20f; feet.slopeLimit = 42; feet.stepOffset = 0.20f;
-                feet.skinWidth = 0.025f;
+                bool rabbit = kind == WildlifeKind.Rabbit;
+                feet.center = new Vector3(0, rabbit ? 0.15f : 0.48f, 0);
+                feet.height = rabbit ? 0.30f : 0.95f; feet.radius = rabbit ? 0.10f : 0.20f;
+                feet.slopeLimit = 42; feet.stepOffset = rabbit ? 0.10f : 0.20f;
+                feet.skinWidth = rabbit ? 0.015f : 0.025f;
             }
             else
             {
@@ -67,6 +110,8 @@ namespace ForestExpedition.World
                 voice = gameObject.AddComponent<AudioSource>();
                 voice.spatialBlend = 1; voice.minDistance = 4; voice.maxDistance = 80;
                 voice.rolloffMode = AudioRolloffMode.Linear; voice.playOnAwake = false; voice.dopplerLevel = 0.3f;
+                acousticVoice = gameObject.AddComponent<AcousticEmitter>();
+                acousticVoice.Initialize(voice, ignoredRoot: transform);
                 for (int i = 0; i < calls.Length; i++) calls[i] = Resources.Load<AudioClip>("ForestWildlifeAudio/corvid0" + (i + 1));
                 nextCall = Time.time + 6 + index * 3;
             }
@@ -78,6 +123,9 @@ namespace ForestExpedition.World
             bool initial = placements == 0;
             if (!TryHabitat(initial, out Vector3 point)) return;
             placements++;
+            IsHarvested = false; DeathTime = 0; ScavengingTarget = null;
+            forageApproach = forageRetryPending = false; forageAttempts = 0;
+            nextForageSearch = Time.time + 5 + index * 0.7f;
             corpse?.Reset();
             if (remains != null)
             {
@@ -87,8 +135,9 @@ namespace ForestExpedition.World
             }
             if (feet != null) feet.enabled = false;
             if (feet != null && shape != null) shape.enabled = false;
-            Life.Initialize(kind == WildlifeKind.Trout ? "River fish" : kind == WildlifeKind.Raven ? "Raven" : "Deer",
-                kind == WildlifeKind.Deer ? 100 : kind == WildlifeKind.Raven ? 28 : 15);
+            Life.Initialize(kind == WildlifeKind.Trout ? "River fish" : kind == WildlifeKind.Raven ? "Raven"
+                : kind == WildlifeKind.Rabbit ? "Rabbit" : "Deer",
+                kind == WildlifeKind.Deer ? 100 : kind == WildlifeKind.Rabbit ? 24 : kind == WildlifeKind.Raven ? 28 : 15);
             home = point;
             perched = kind == WildlifeKind.Raven && (initial ? index < 3 : Next() < 0.6f);
             if (kind == WildlifeKind.Raven && !perched) point.y += 10 + index;
@@ -97,6 +146,7 @@ namespace ForestExpedition.World
             visual.gameObject.SetActive(true);
             if (feet != null) feet.enabled = true;
             awareness.Reset(); target = point; threat = point; nextDecision = 0; speed = 0;
+            achievedSpeed = stalledSeconds = 0; hasDiagnosticDestination = false; flightAvoidUntil = 0;
             flightStarted = Time.time; ShowcaseFrozen = false; drinkingTarget = false;
             Activity = kind == WildlifeKind.Trout ? WildlifeActivity.Swimming : kind == WildlifeKind.Raven
                 ? perched ? WildlifeActivity.Perched : WildlifeActivity.Flying : WildlifeActivity.Grazing;
@@ -164,30 +214,37 @@ namespace ForestExpedition.World
             }
             if (!Life.IsAlive) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            Vector3 beforeMovement = transform.position;
             if (!ShowcaseFrozen)
             {
-                Sense(); bool fleeing = IsFleeing;
-                awareness.Observe(dt, evidence);
+                if (!hasDiagnosticDestination) Sense();
+                bool fleeing = IsFleeing;
+                awareness.Observe(dt, hasDiagnosticDestination ? 0 : evidence);
                 if (!fleeing && IsFleeing) nextDecision = 0;
                 if (kind == WildlifeKind.Trout) Swim(dt);
                 else if (kind == WildlifeKind.Raven) Fly(dt);
                 else Browse(dt);
             }
             else speed = 0;
+            Vector3 travelled = transform.position - beforeMovement;
+            if (feet != null) travelled.y = 0;
+            achievedSpeed = dt > 0 ? travelled.magnitude / dt : 0;
+            if (achievedSpeed < 0.01f) achievedSpeed = 0;
+            float animationSpeed = feet != null ? achievedSpeed : speed;
             phase += dt * (kind == WildlifeKind.Trout ? 5 + speed * 5 : kind == WildlifeKind.Raven ? 13 : 1);
-            gait += dt * speed / (IsFleeing ? 1.45f : 0.55f);
-            rig.Tick(kind, Activity, Mood, speed, gait, phase, dt, perched, bank);
+            gait += dt * animationSpeed / (IsFleeing ? 1.45f : 0.55f);
+            rig.Tick(kind, Activity, Mood, animationSpeed, gait, phase, dt, perched, bank);
         }
 
         private void Sense()
         {
             if (Time.time < nextSense) return;
             nextSense = Time.time + 0.18f + index * 0.002f;
-            Vector3 origin = transform.position + Vector3.up * (kind == WildlifeKind.Deer ? 0.98f : 0.04f);
+            Vector3 origin = transform.position + Vector3.up * (kind == WildlifeKind.Deer ? 0.98f : kind == WildlifeKind.Rabbit ? 0.22f : 0.04f);
             Vector3 player = explorer.transform.position + Vector3.up * (explorer.IsCrouching ? 0.65f : 1.0f);
             Vector3 direction = player - origin;
             float distance = direction.magnitude;
-            float range = kind == WildlifeKind.Deer ? 34 : kind == WildlifeKind.Raven ? 30 : 7;
+            float range = kind == WildlifeKind.Deer ? 34 : kind == WildlifeKind.Raven ? 30 : kind == WildlifeKind.Rabbit ? 23 : 7;
             evidence = WildlifeAwareness.SightEvidence(distance, Vector3.Dot(transform.forward, direction.normalized),
                 range, kind == WildlifeKind.Trout ? -0.6f : -0.34f, false, explorer.IsCrouching, explorer.WorldSpeed);
             if (kind == WildlifeKind.Trout && !explorer.IsInWater) evidence = 0;
@@ -244,7 +301,9 @@ namespace ForestExpedition.World
                 transform.position = new Vector3(transform.position.x, ground + 0.025f, transform.position.z);
                 feet.enabled = true; rig.Reset(false);
             }
-            if (IsFleeing)
+            if (kind == WildlifeKind.Rabbit) { BrowseRabbit(dt); return; }
+            if (hasDiagnosticDestination) { Activity = WildlifeActivity.Walking; target = diagnosticDestination; }
+            else if (IsFleeing)
             {
                 Activity = WildlifeActivity.Fleeing;
                 if (Time.time > nextDecision) { target = DryTarget(transform.position - threat, 14); nextDecision = Time.time + 0.9f; }
@@ -283,7 +342,63 @@ namespace ForestExpedition.World
                 if (population != null) heading = (heading + population.Separation(this, 1.7f) * 0.8f).normalized;
                 Turn(AvoidObstacle(heading), dt, IsFleeing ? 160 : 90);
             }
+            MoveOnGround(dt);
+        }
+
+        private void BrowseRabbit(float dt)
+        {
+            if (hasDiagnosticDestination) { Activity = WildlifeActivity.Walking; target = diagnosticDestination; }
+            else if (IsFleeing)
+            {
+                Activity = WildlifeActivity.Fleeing;
+                if (Time.time > nextDecision)
+                {
+                    Vector3 away = transform.position - threat;
+                    target = DryTarget(Quaternion.Euler(0, (Next() - 0.5f) * 46, 0) * away, 8);
+                    nextDecision = Time.time + 0.8f;
+                }
+            }
+            else if (Mood == WildlifeMood.Alert || Mood == WildlifeMood.Suspicious)
+            {
+                Activity = WildlifeActivity.Resting;
+                speed = Mathf.MoveTowards(speed, 0, dt * 8);
+                Vector3 look = threat - transform.position; look.y = 0; Turn(look, dt, 80);
+                feet.Move(Vector3.down * (5 * dt)); return;
+            }
+            else if (Time.time > nextDecision)
+            {
+                nextDecision = Time.time + 4 + Next() * 8;
+                if (Next() < 0.65f) { Activity = WildlifeActivity.Grazing; target = transform.position; }
+                else
+                {
+                    Activity = WildlifeActivity.Walking;
+                    Vector3 towardHome = home - transform.position; towardHome.y = 0;
+                    if (towardHome.sqrMagnitude < 16) towardHome = new Vector3(Next() - 0.5f, 0, Next() - 0.5f);
+                    target = DryTarget(towardHome, 1 + Next() * 2.5f);
+                }
+            }
+            Vector3 direction = target - transform.position; direction.y = 0;
+            if (!IsFleeing && direction.sqrMagnitude < 0.08f) Activity = WildlifeActivity.Grazing;
+            bool moving = IsFleeing || Activity == WildlifeActivity.Walking;
+            speed = Mathf.MoveTowards(speed, moving && direction.sqrMagnitude > 0.05f ? IsFleeing ? 3.8f : 1.25f : 0, dt * 7);
+            if (speed > 0.02f)
+            {
+                if (population != null) direction = direction.normalized + population.Separation(this, 0.7f);
+                Turn(AvoidObstacle(direction.normalized), dt, IsFleeing ? 260 : 160);
+            }
+            MoveOnGround(dt);
+        }
+
+        private void MoveOnGround(float dt)
+        {
+            Vector3 before = transform.position;
             feet.Move((transform.forward * speed + Vector3.down * 5) * dt);
+            Vector3 moved = transform.position - before; moved.y = 0;
+            stalledSeconds = speed > 0.2f && moved.magnitude < speed * dt * 0.15f ? stalledSeconds + dt : 0;
+            if (stalledSeconds < 0.4f) return;
+            stalledSeconds = 0;
+            target = DryTarget(Quaternion.Euler(0, index % 2 == 0 ? 75 : -75, 0) * transform.forward, 3);
+            nextDecision = Time.time + 0.6f;
         }
 
         private Vector3 DryTarget(Vector3 direction, float distance)
@@ -316,10 +431,29 @@ namespace ForestExpedition.World
 
         private Vector3 AvoidObstacle(Vector3 heading)
         {
-            if (Physics.SphereCast(transform.position + Vector3.up * 0.48f, 0.18f, heading, out RaycastHit hit,
-                Mathf.Max(1.2f, speed * 0.45f), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && hit.collider.gameObject != gameObject && !(hit.collider is TerrainCollider))
+            Vector3 center = transform.TransformPoint(feet.center);
+            float radius = feet.radius * 0.9f;
+            float distance = Mathf.Max(kind == WildlifeKind.Rabbit ? 0.7f : 1.2f, speed * 0.45f);
+            RaycastHit[] hits = obstacleHits;
+            int count = Physics.SphereCastNonAlloc(center, radius, heading, hits, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
             {
+                hits = overflowObstacleHits; ObstacleQueryRetries++;
+                count = Physics.SphereCastNonAlloc(center, radius, heading, hits, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+            if (count == hits.Length)
+            {
+                // Saturated queries do not guarantee that the nearest obstacle was returned.
+                speed = 0; nextDecision = Time.time + 0.4f;
+                target = DryTarget(Quaternion.Euler(0, 100, 0) * heading, 3);
+                return target - transform.position;
+            }
+            if (TryNearestObstacle(hits, count, true, out RaycastHit hit))
+            {
+                ObstacleAvoidanceCount++;
+                LastAvoidedObstacle = hit.collider;
                 Vector3 normal = hit.normal; normal.y = 0;
                 Vector3 tangent = Vector3.Cross(Vector3.up, normal).normalized;
                 if (Vector3.Dot(tangent, heading) < 0) tangent = -tangent;
@@ -335,8 +469,27 @@ namespace ForestExpedition.World
             return heading;
         }
 
+        private bool TryNearestObstacle(RaycastHit[] hits, int count, bool ignoreTerrain, out RaycastHit nearest)
+        {
+            nearest = default; float distance = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.collider.GetComponentInParent<WildlifeActor>() == this
+                    || (ignoreTerrain && hit.collider is TerrainCollider) || hit.distance >= distance) continue;
+                nearest = hit; distance = hit.distance;
+            }
+            return distance < float.MaxValue;
+        }
+
         private void Fly(float dt)
         {
+            if (hasDiagnosticDestination)
+            {
+                perched = false; Activity = WildlifeActivity.Flying; target = diagnosticDestination;
+                nextDecision = Time.time + 1;
+            }
+            else if (Forage(dt)) return;
             if (perched)
             {
                 Activity = WildlifeActivity.Perched; speed = 0;
@@ -354,13 +507,15 @@ namespace ForestExpedition.World
             if (!perched)
             {
                 if (IsFleeing && Activity == WildlifeActivity.Landing) nextDecision = 0;
-                if (Time.time > nextDecision || (Activity != WildlifeActivity.Landing && (target - transform.position).sqrMagnitude < 1))
+                if (ScavengingTarget == null && (Time.time > nextDecision
+                    || (Activity != WildlifeActivity.Landing && (target - transform.position).sqrMagnitude < 1)))
                 {
                     if (!IsFleeing && Time.time - flightStarted > 18 && Next() < 0.45f)
                     {
                         target = home + new Vector3((Next() - 0.5f) * 10, 0, (Next() - 0.5f) * 10);
-                        target.y = world.HeightAt(target) + 0.185f;
-                        Activity = WildlifeActivity.Landing; nextDecision = Time.time + 18;
+                        if (TryLandingPoint(target, out Vector3 landingPoint))
+                        { target = landingPoint; Activity = WildlifeActivity.Landing; nextDecision = Time.time + 18; }
+                        else { target.y = world.HeightAt(target) + 6; Activity = WildlifeActivity.Flying; nextDecision = Time.time + 2; }
                     }
                     else
                     {
@@ -372,27 +527,185 @@ namespace ForestExpedition.World
                     }
                 }
                 Vector3 direction = target - transform.position;
+                if (Time.time < flightAvoidUntil) direction = flightAvoidDirection;
                 bool landing = Activity == WildlifeActivity.Landing;
-                speed = Mathf.MoveTowards(speed, landing ? Mathf.Clamp(direction.magnitude * 1.2f, 0.5f, 5) : IsFleeing ? 10 : 6, dt * 5);
-                Turn(direction, dt, landing ? 120 : 70);
+                bool approachingFood = ScavengingTarget != null && forageApproach;
+                speed = Mathf.MoveTowards(speed, landing || approachingFood
+                    ? Mathf.Clamp(direction.magnitude * 1.2f, 0.5f, landing ? 5 : 6) : IsFleeing ? 10 : 6, dt * 5);
+                Turn(direction, dt, landing || approachingFood ? 120 : 70);
                 Vector3 step = transform.forward * (speed * dt);
                 if (Activity == WildlifeActivity.TakingOff && Time.time - flightStarted < 1) step += Vector3.up * (2.8f * dt);
-                if (landing && direction.magnitude < 1.5f) step = Vector3.ClampMagnitude(direction, speed * dt);
-                transform.position += step;
+                if ((landing || approachingFood) && direction.magnitude < 1.5f) step = Vector3.ClampMagnitude(direction, speed * dt);
+                if (landing && direction.magnitude < 0.65f)
+                {
+                    Vector3 level = transform.forward; level.y = 0;
+                    if (level.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(level);
+                }
+                MoveInFlight(step, direction);
                 float minimum = world.HeightAt(transform.position) + 0.185f;
                 if (transform.position.y < minimum) transform.position += Vector3.up * (minimum - transform.position.y);
-                if (landing && direction.magnitude < 0.12f)
+                if (Activity == WildlifeActivity.Landing && direction.magnitude < 0.12f)
                 {
-                    perched = true; Activity = WildlifeActivity.Perched; nextDecision = Time.time + 15 + Next() * 20;
-                    Vector3 forward = transform.forward; forward.y = 0; transform.rotation = Quaternion.LookRotation(forward.normalized);
+                    Vector3 forward = transform.forward; forward.y = 0;
+                    if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+                    transform.rotation = Quaternion.LookRotation(forward.normalized);
+                    // Settle the horizontal body onto its validated contact point through the
+                    // same sweep. The pitched approach capsule can touch soil before the feet.
+                    Vector3 settle = target - transform.position;
+                    MoveInFlight(settle, settle);
+                    if (Activity == WildlifeActivity.Landing && (target - transform.position).sqrMagnitude < 0.0012f)
+                    { perched = true; Activity = WildlifeActivity.Perched; nextDecision = Time.time + 15 + Next() * 20; }
                 }
             }
             if (Time.time > nextCall && voice != null)
             {
                 nextCall = Time.time + 15 + Next() * 25; voice.pitch = 0.96f + Next() * 0.08f;
                 AudioClip recording = calls[random.Next(calls.Length)];
-                if (recording != null) voice.PlayOneShot(recording, 0.24f);
+                if (recording != null) acousticVoice.Play(recording, 0.24f, voice.pitch);
             }
+        }
+
+        private bool Forage(float dt)
+        {
+            if (ScavengingTarget != null)
+            {
+                if (ScavengingTarget.Life.IsAlive || ScavengingTarget.IsHarvested
+                    || Mood == WildlifeMood.Alert || IsFleeing || Time.time > forageUntil)
+                {
+                    ScavengingTarget = null; forageApproach = forageRetryPending = false;
+                    nextForageSearch = Time.time + 25;
+                    if (perched)
+                    {
+                        perched = false; Activity = WildlifeActivity.TakingOff; flightStarted = Time.time;
+                        Vector3 away = IsFleeing ? transform.position - threat : transform.forward;
+                        away.y = 0; target = transform.position + away.normalized * 14 + Vector3.up * 7;
+                        nextDecision = Time.time + 3;
+                    }
+                }
+                else if (perched)
+                {
+                    speed = 0;
+                    Activity = Mood == WildlifeMood.Calm ? WildlifeActivity.Foraging : WildlifeActivity.Perched;
+                    Vector3 look = ScavengingTarget.transform.position - transform.position; look.y = 0;
+                    Turn(look, dt, 50);
+                    return true;
+                }
+                else if (forageRetryPending && Time.time > forageLandingTime)
+                {
+                    if (!BeginForageApproach()) AbandonForage();
+                }
+                else if (forageApproach && Time.time > forageLandingTime
+                    && (target - transform.position).sqrMagnitude < 0.8f * 0.8f)
+                {
+                    // Reach the clear approach waypoint before descending. A timer
+                    // alone previously sent distant birds through trees to the food.
+                    target = forageLandingPoint; Activity = WildlifeActivity.Landing; nextDecision = Time.time + 20;
+                    forageApproach = false;
+                }
+            }
+            if (ScavengingTarget == null && Time.time > nextForageSearch)
+            {
+                nextForageSearch = Time.time + 9 + Next() * 7;
+                if (Mood != WildlifeMood.Calm || population == null
+                    || !population.TryFindCarrion(this, 65, out WildlifeActor food)) return false;
+                ScavengingTarget = food; forageAttempts = 0; forageUntil = Time.time + 40;
+                if (!BeginForageApproach()) AbandonForage();
+            }
+            return false;
+        }
+
+        private bool BeginForageApproach()
+        {
+            if (ScavengingTarget == null || forageAttempts >= 4) return false;
+            float angle = (index * 137.5f + forageAttempts++ * 97 + Next() * 30) * Mathf.Deg2Rad;
+            Vector3 desired = ScavengingTarget.transform.position
+                + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * 1.05f;
+            if (!TryLandingPoint(desired, out forageLandingPoint))
+            { ScavengingLandingFailures++; return false; }
+            target = forageLandingPoint + Vector3.up * 3.5f;
+            Activity = perched ? WildlifeActivity.TakingOff : WildlifeActivity.Flying;
+            perched = false; flightStarted = Time.time;
+            forageApproach = true; forageRetryPending = false; forageLandingTime = Time.time + 0.7f;
+            nextDecision = Time.time + 6;
+            return true;
+        }
+
+        private void AbandonForage()
+        {
+            ScavengingTarget = null; forageApproach = forageRetryPending = false;
+            nextForageSearch = Time.time + 15; nextDecision = 0;
+        }
+
+        private void AbortLanding()
+        {
+            if (Activity != WildlifeActivity.Landing) return;
+            Activity = WildlifeActivity.Flying; nextDecision = 0;
+            if (ScavengingTarget == null) return;
+            // An interrupted descent retains its food intent, then tries a different
+            // clear side. Random flight must not silently replace an active visit.
+            ScavengingLandingRetries++;
+            forageApproach = false; forageRetryPending = true;
+            forageLandingTime = Time.time + 0.8f;
+            target = transform.position + Vector3.up * 3.5f;
+        }
+
+        private bool TryLandingPoint(Vector3 desired, out Vector3 point)
+        {
+            for (int attempt = 0; attempt < 9; attempt++)
+            {
+                Vector3 candidate = desired;
+                if (attempt > 0) candidate += Quaternion.Euler(0, attempt * 45, 0) * Vector3.forward * 0.65f;
+                if (!TryTerrainGround(candidate, out float ground) || ground < 0.2f
+                    || world.Sampler.Slope(candidate.x + world.OriginX, candidate.z + world.OriginZ) > 0.65f) continue;
+                candidate.y = ground + 0.185f;
+                int count = Physics.OverlapSphereNonAlloc(candidate, 0.25f, spawnContacts,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool clear = count < spawnContacts.Length;
+                for (int i = 0; i < count; i++)
+                    if (!(spawnContacts[i] is TerrainCollider) && spawnContacts[i].GetComponentInParent<WildlifeActor>() != this) clear = false;
+                if (clear) { point = candidate; return true; }
+            }
+            point = desired; return false;
+        }
+
+        private void MoveInFlight(Vector3 step, Vector3 desiredHeading)
+        {
+            float distance = step.magnitude;
+            if (distance < 0.0001f) return;
+            float radius = shape.radius + 0.015f;
+            Vector3 half = transform.forward * Mathf.Max(0, shape.height * 0.5f - shape.radius);
+            RaycastHit[] hits = obstacleHits;
+            int count = Physics.CapsuleCastNonAlloc(transform.position - half, transform.position + half,
+                radius, step / distance, hits, distance + 0.02f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
+            {
+                hits = overflowObstacleHits; ObstacleQueryRetries++;
+                count = Physics.CapsuleCastNonAlloc(transform.position - half, transform.position + half,
+                    radius, step / distance, hits, distance + 0.02f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+            if (count == hits.Length)
+            {
+                // Even the bounded retry is incomplete: preserve the current body position
+                // and reverse/climb before trying again, never trust a truncated nearest hit.
+                flightAvoidDirection = (-step / distance + Vector3.up * 0.6f).normalized;
+                flightAvoidUntil = Time.time + 0.6f;
+                AbortLanding();
+                SaturatedFlightStops++;
+                return;
+            }
+            if (TryNearestObstacle(hits, count, false, out RaycastHit hit))
+            {
+                step = step / distance * Mathf.Min(distance, Mathf.Max(0, hit.distance - 0.02f));
+                flightAvoidDirection = (Vector3.ProjectOnPlane(desiredHeading.normalized, hit.normal)
+                    + hit.normal * 0.8f + Vector3.up * 1.4f).normalized;
+                flightAvoidUntil = Time.time + 0.6f;
+                LastFlightObstacle = hit.collider;
+                AbortLanding();
+                FlightContactCount++;
+            }
+            transform.position += step;
         }
 
         private void Turn(Vector3 direction, float dt, float degreesPerSecond)
@@ -417,6 +730,19 @@ namespace ForestExpedition.World
 
         private void Die(Vector3 impulse)
         {
+            DeathTime = Time.time; ScavengingTarget = null;
+            if (kind == WildlifeKind.Rabbit)
+            {
+                feet.enabled = false; rig.FreezeRabbitDeath();
+                if (shape == null) shape = gameObject.AddComponent<CapsuleCollider>();
+                shape.enabled = true; shape.direction = 2; shape.center = new Vector3(0, 0.12f, 0);
+                shape.height = 0.38f; shape.radius = 0.10f;
+                if (remains == null) remains = gameObject.AddComponent<Rigidbody>();
+                remains.mass = 2; remains.isKinematic = false; remains.useGravity = true;
+                remains.linearDamping = 2.5f; remains.angularDamping = 3;
+                remains.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                remains.AddForce(impulse.normalized * 0.3f, ForceMode.Impulse); return;
+            }
             if (feet != null)
             {
                 feet.enabled = false;
@@ -438,7 +764,8 @@ namespace ForestExpedition.World
             if (feet != null) feet.enabled = false;
             if (corpse != null) corpse.ShiftOrigin(shift);
             else { transform.position -= shift; if (remains != null) remains.position = transform.position; }
-            home -= shift; target -= shift; threat -= shift; rig.ShiftOrigin(shift);
+            home -= shift; target -= shift; threat -= shift; diagnosticDestination -= shift;
+            forageLandingPoint -= shift; rig.ShiftOrigin(shift);
             if (feet != null && Life.IsAlive) feet.enabled = true;
         }
 

@@ -14,12 +14,16 @@ namespace ForestExpedition.Diagnostics
         private sealed class Metrics
         {
             public int chunks, trees, width, height, sampledFrames;
+            public int regenerationTrees, understoryInstances;
             public int fish, birds, deer, livingAnimals;
             public float averageFps;
             public string graphicsDevice;
             public string graphicsApi;
             public bool captureExists, submerged;
             public Vector3 cameraPosition;
+            public double globalCameraX, globalCameraZ;
+            public int generationVersion;
+            public double geographyBlend;
             public float audioOutputRms, audioOutputPeak;
             public int audioSources, playingAudioSources;
             public int recordedAudioFound, recordedAudioLoaded;
@@ -61,10 +65,10 @@ namespace ForestExpedition.Diagnostics
             while (world.PendingChunks > 0) yield return null;
             int viewOption = Array.IndexOf(args, "--view");
             string selectedView = viewOption >= 0 && viewOption + 1 < args.Length ? args[viewOption + 1] : string.Empty;
-            if (selectedView == "deer" || selectedView == "raven" || selectedView == "trout")
+            if (selectedView == "deer" || selectedView == "raven" || selectedView == "trout" || selectedView == "rabbit")
             {
                 WildlifeKind kind = selectedView == "deer" ? WildlifeKind.Deer
-                    : selectedView == "raven" ? WildlifeKind.Raven : WildlifeKind.Trout;
+                    : selectedView == "raven" ? WildlifeKind.Raven : selectedView == "rabbit" ? WildlifeKind.Rabbit : WildlifeKind.Trout;
                 var population = FindFirstObjectByType<WildlifePopulation>();
                 if (population != null && population.TryGetShowcase(kind, out Vector3 focus, out Vector3 position))
                 {
@@ -102,11 +106,16 @@ namespace ForestExpedition.Diagnostics
                 graphicsDevice = SystemInfo.graphicsDeviceName, graphicsApi = SystemInfo.graphicsDeviceType.ToString(),
                 submerged = view.transform.position.y < WorldSampler.WaterLevel && world.HeightAt(view.transform.position) < WorldSampler.WaterLevel,
                 cameraPosition = view.transform.position, captureExists = File.Exists(path),
+                globalCameraX = view.transform.position.x + world.OriginX, globalCameraZ = view.transform.position.z + world.OriginZ,
+                generationVersion = world.Sampler.GenerationVersion,
+                geographyBlend = world.Sampler.GenerationBlend(view.transform.position.z + world.OriginZ),
                 audioOutputRms = (float)Math.Sqrt(audioEnergy / (SampleFrames * audioBuffer.Length)),
                 audioOutputPeak = audioPeak,
                 environmentalAudio = SampleEnvironmentalAudio()
             };
             var sources = FindObjectsByType<AudioSource>(FindObjectsSortMode.None);
+            foreach (TerrainChunk chunk in FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
+            { metrics.regenerationTrees += chunk.RegenerationCount; metrics.understoryInstances += chunk.UnderstoryInstanceCount; }
             metrics.audioSources = sources.Length;
             foreach (AudioSource source in sources) if (source.isPlaying) metrics.playingAudioSources++;
             foreach (AudioClipMetrics recording in metrics.environmentalAudio)

@@ -11,7 +11,7 @@ namespace ForestExpedition.Player
         private Quaternion heldRotation;
         private CollisionDetectionMode previousCollisionMode;
         public CarryableProp Held { get; private set; }
-        public Vector3 HoldPosition => view.transform.TransformPoint(new Vector3(0, -0.23f, 0.94f));
+        public Vector3 HoldPosition => view.transform.TransformPoint(new Vector3(0, -0.28f, 0.43f));
 
         public void Initialize(FirstPersonExplorer player, Camera camera, Collider collider)
         {
@@ -20,10 +20,15 @@ namespace ForestExpedition.Player
             playerCollider = collider;
         }
 
+        public bool CanGrab(CarryableProp prop)
+        {
+            return Held == null && prop != null && !prop.IsHeld && prop.Body != null && !prop.Body.isKinematic
+                && prop.Body.mass <= 12 && Vector3.Distance(view.transform.position, prop.Body.worldCenterOfMass) <= 3;
+        }
+
         public bool TryGrab(CarryableProp prop)
         {
-            if (Held != null || prop == null || prop.IsHeld || prop.Body == null || prop.Body.isKinematic
-                || prop.Body.mass > 12 || Vector3.Distance(view.transform.position, prop.Body.worldCenterOfMass) > 3) return false;
+            if (!CanGrab(prop)) return false;
             Held = prop;
             previousCollisionMode = prop.Body.collisionDetectionMode;
             prop.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

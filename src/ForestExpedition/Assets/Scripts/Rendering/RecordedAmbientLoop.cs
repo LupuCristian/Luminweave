@@ -7,6 +7,7 @@ namespace ForestExpedition.Rendering
     public sealed class RecordedAmbientLoop : MonoBehaviour
     {
         private readonly AudioSource[] voices = new AudioSource[2];
+        private readonly AcousticEmitter[] acoustics = new AcousticEmitter[2];
         private double nextStart;
         private float duration, fade;
         private int current;
@@ -35,6 +36,11 @@ namespace ForestExpedition.Rendering
                 source.rolloffMode = AudioRolloffMode.Linear;
                 source.dopplerLevel = 0;
                 voices[i] = source;
+                if (spatialBlend > .5f)
+                {
+                    acoustics[i] = node.AddComponent<AcousticEmitter>();
+                    acoustics[i].Initialize(source);
+                }
             }
             double start = AudioSettings.dspTime + 0.1;
             voices[0].PlayScheduled(start);
@@ -48,15 +54,21 @@ namespace ForestExpedition.Rendering
             if (!initialized) return;
             double time = AudioSettings.dspTime;
             float blend = Mathf.Clamp01((float)(time - nextStart) / fade);
-            voices[current].volume = Mathf.Clamp01(Gain) * Mathf.Cos(blend * Mathf.PI * 0.5f);
-            voices[1 - current].volume = Mathf.Clamp01(Gain) * Mathf.Sin(blend * Mathf.PI * 0.5f);
+            SetGain(current, Mathf.Clamp01(Gain) * Mathf.Cos(blend * Mathf.PI * 0.5f));
+            SetGain(1 - current, Mathf.Clamp01(Gain) * Mathf.Sin(blend * Mathf.PI * 0.5f));
             if (blend < 1) return;
             voices[current].Stop();
-            voices[current].volume = 0;
+            SetGain(current, 0);
             current = 1 - current;
             nextStart += duration - fade;
             if (nextStart <= time) nextStart = time + duration - fade;
             voices[1 - current].PlayScheduled(nextStart);
+        }
+
+        private void SetGain(int index, float gain)
+        {
+            if (acoustics[index] != null) acoustics[index].SetContinuousGain(gain);
+            else voices[index].volume = gain;
         }
 
         private void OnDestroy()

@@ -1,5 +1,6 @@
 using System;
 using ForestExpedition.World;
+using ForestExpedition.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 using NumericsVector = System.Numerics.Vector3;
@@ -15,6 +16,8 @@ namespace ForestExpedition.Player
         public readonly float Age, Speed, Damage;
         public readonly Collider Collider;
         public readonly BallisticSurface Surface;
+        public float EnergyScale => Mathf.Clamp01(Speed * Speed / (BallisticProjectileSystem.RifleSpeed * BallisticProjectileSystem.RifleSpeed));
+        public float Incidence => Mathf.Clamp01(Vector3.Dot(-Direction.normalized, Normal.normalized));
 
         public BallisticHit(int id, Vector3 point, Vector3 normal, Vector3 direction, float age, float speed,
             float damage, Collider collider, BallisticSurface surface)
@@ -30,8 +33,11 @@ namespace ForestExpedition.Player
         public const int Capacity = 64;
         public const float RifleSpeed = 240;
         public const float RifleDamage = 65;
-        public const float Gravity = 12;
+        public const float Gravity = 9.81f;
         public const float AirDrag = 0.11f;
+        public const float MaximumTracerLength = 2.4f;
+        public const int TraceHistoryCapacity = 6;
+        public const int TracerLayer = 29;
         private const float Lifetime = 2.8f;
         private const float MaximumStep = 0.01f;
 
@@ -41,7 +47,11 @@ namespace ForestExpedition.Player
             public int Id;
             public Vector3 Position, Previous, Velocity;
             public float Age, Damage, InitialSpeed;
+            public BallisticAtmosphere Atmosphere;
             public LineRenderer Line;
+            public readonly Vector3[] History = new Vector3[TraceHistoryCapacity];
+            public int HistoryCount;
+            public float TraceExpires;
         }
 
         private readonly Projectile[] projectiles = new Projectile[Capacity];
@@ -55,7 +65,11 @@ namespace ForestExpedition.Player
         public int TotalLaunched { get; private set; }
         public int TotalImpacts { get; private set; }
         public int TotalTracers { get; private set; }
+        public int VisibleTracerCount { get; private set; }
         public event Action<BallisticHit> Hit;
+
+        public static BallisticAtmosphere CurrentAtmosphere => new BallisticAtmosphere(ToNumerics(ForestWeather.WindVelocity),
+            (float)ForestWeather.Conditions.AirTemperatureC, (float)ForestWeather.Conditions.RelativeHumidity);
 
         public void Initialize(FirstPersonExplorer player, BallisticImpactEffects impactEffects)
         {
@@ -68,13 +82,13 @@ namespace ForestExpedition.Player
             {
                 var node = new GameObject("Flight tracer " + i);
                 node.transform.SetParent(transform, false);
-                node.layer = 2;
+                node.layer = TracerLayer; // World effects, independently observable in native diagnostics.
                 var line = node.AddComponent<LineRenderer>();
                 line.sharedMaterial = tracerMaterial;
                 line.positionCount = 2;
                 line.useWorldSpace = true;
-                line.startWidth = 0.009f;
-                line.endWidth = 0.002f;
+                line.startWidth = 0.026f;
+                line.endWidth = 0.003f;
                 line.shadowCastingMode = ShadowCastingMode.Off;
                 line.receiveShadows = false;
                 line.enabled = false;
@@ -97,7 +111,9 @@ namespace ForestExpedition.Player
             projectile.Age = 0;
             projectile.Damage = damage;
             projectile.InitialSpeed = velocity.magnitude;
+            projectile.Atmosphere = CurrentAtmosphere.AtAltitude(origin.y);
             projectile.Tracer = tracer;
+            projectile.HistoryCount = 1; projectile.History[0] = origin; projectile.TraceExpires = 0;
             ActiveCount++;
             TotalLaunched++;
             if (tracer) { ActiveTracers++; TotalTracers++; }
@@ -114,6 +130,14 @@ namespace ForestExpedition.Player
             }
             position = velocity = Vector3.zero; age = 0;
             return false;
+        }
+
+        public bool TryGetAtmosphere(int id, out BallisticAtmosphere atmosphere)
+        {
+            foreach (Projectile projectile in projectiles)
+                if (projectile != null && projectile.Active && projectile.Id == id)
+                { atmosphere = projectile.Atmosphere; return true; }
+            atmosphere = default; return false;
         }
 
         public void ResolveMuzzleObstruction(RaycastHit obstruction, Vector3 direction, float damage, BallisticSurface? surface = null)
@@ -144,7 +168,7 @@ namespace ForestExpedition.Player
             var from = projectile.Position;
             var position = ToNumerics(from);
             var velocity = ToNumerics(projectile.Velocity);
-            BallisticMotion.Advance(ref position, ref velocity, seconds, new NumericsVector(0, -Gravity, 0), AirDrag);
+            projectile.Atmosphere.Advance(ref position, ref velocity, seconds, new NumericsVector(0, -Gravity, 0), AirDrag);
             var to = ToUnity(position);
             var displacement = to - from;
             var distance = displacement.magnitude;
@@ -168,17 +192,21 @@ namespace ForestExpedition.Player
                 var water = waterDistance < (physical ? contact.distance : float.PositiveInfinity);
                 var fraction = (water ? waterDistance : contact.distance) / distance;
                 var impactSpeed = Vector3.Lerp(projectile.Velocity, ToUnity(velocity), fraction).magnitude;
-                var damage = projectile.Damage * Mathf.Clamp(impactSpeed / projectile.InitialSpeed, 0.45f, 1);
+                var retainedSpeed = impactSpeed / projectile.InitialSpeed;
+                var damage = projectile.Damage * Mathf.Clamp01(retainedSpeed * retainedSpeed);
                 var hit = new BallisticHit(projectile.Id, water ? waterPoint : contact.point,
                     water ? Vector3.up : contact.normal, direction, projectile.Age + seconds * fraction,
                     impactSpeed, damage, water ? null : contact.collider, water ? BallisticSurface.Water : Classify(contact.collider));
                 projectile.Position = hit.Point;
+                RecordPosition(projectile, hit.Point);
                 Retire(projectile);
+                if (projectile.Tracer) projectile.TraceExpires = Time.time + .055f;
                 Publish(hit);
                 return;
             }
             projectile.Previous = from;
             projectile.Position = to;
+            RecordPosition(projectile, to);
             projectile.Velocity = ToUnity(velocity);
             projectile.Age += seconds;
             if (projectile.Age >= Lifetime) Retire(projectile);
@@ -192,7 +220,11 @@ namespace ForestExpedition.Player
                 hit.Collider.GetComponentInParent<LivingEntity>()?.ApplyDamage(hit.Damage, hit.Point, hit.Direction);
                 var body = hit.Collider.attachedRigidbody;
                 if (body != null && !body.isKinematic)
-                    body.AddForceAtPosition(hit.Direction * Mathf.Min(9, hit.Damage * 0.13f), hit.Point, ForceMode.Impulse);
+                {
+                    float transfer = hit.Surface == BallisticSurface.Flesh ? 0.45f : hit.Surface == BallisticSurface.Wood ? 0.65f : 0.8f;
+                    float impulse = 7 * hit.EnergyScale * transfer * Mathf.Lerp(0.3f, 1, hit.Incidence);
+                    body.AddForceAtPosition(hit.Direction * impulse, hit.Point, ForceMode.Impulse);
+                }
             }
             effects?.Play(hit);
             explorer.ReportBallisticImpact(hit.Point, hit.Normal);
@@ -202,34 +234,59 @@ namespace ForestExpedition.Player
         private void LateUpdate()
         {
             if (!initialized) return;
+            VisibleTracerCount = 0;
             foreach (var projectile in projectiles)
             {
-                var visible = projectile.Active && projectile.Tracer && projectile.Age > 0.035f;
+                var visible = projectile.Tracer && projectile.HistoryCount > 1
+                    && (projectile.Active || Time.time < projectile.TraceExpires);
                 projectile.Line.enabled = visible;
                 if (!visible) continue;
-                var tailLength = Mathf.Min(1.1f, projectile.Velocity.magnitude * 0.006f);
-                projectile.Line.SetPosition(0, projectile.Position - projectile.Velocity.normalized * tailLength);
-                projectile.Line.SetPosition(1, projectile.Position);
+                VisibleTracerCount++;
+                float remaining = MaximumTracerLength;
+                projectile.Line.positionCount = projectile.HistoryCount;
+                projectile.Line.SetPosition(0, projectile.History[0]);
+                for (int i = 1; i < projectile.HistoryCount; i++)
+                {
+                    Vector3 from = projectile.History[i - 1], to = projectile.History[i];
+                    float length = Vector3.Distance(from, to);
+                    if (length >= remaining)
+                    {
+                        projectile.Line.SetPosition(i, Vector3.Lerp(from, to, remaining / Mathf.Max(length, .00001f)));
+                        projectile.Line.positionCount = i + 1; break;
+                    }
+                    projectile.Line.SetPosition(i, to); remaining -= length;
+                }
             }
+        }
+
+        private static void RecordPosition(Projectile projectile, Vector3 point)
+        {
+            int count = Mathf.Min(projectile.HistoryCount, TraceHistoryCapacity - 1);
+            Array.Copy(projectile.History, 0, projectile.History, 1, count);
+            projectile.History[0] = point; projectile.HistoryCount = count + 1;
         }
 
         public void ShiftOrigin(Vector3 shift)
         {
             foreach (var projectile in projectiles)
             {
-                if (projectile == null || !projectile.Active) continue;
+                if (projectile == null || (!projectile.Active && Time.time >= projectile.TraceExpires)) continue;
                 projectile.Position -= shift;
                 projectile.Previous -= shift;
+                for (int i = 0; i < projectile.HistoryCount; i++) projectile.History[i] -= shift;
             }
         }
 
         public void Clear()
         {
-            foreach (var projectile in projectiles) if (projectile != null) Retire(projectile);
+            foreach (var projectile in projectiles) if (projectile != null)
+            { Retire(projectile); projectile.TraceExpires = 0; projectile.Line.enabled = false; }
+            VisibleTracerCount = 0;
         }
 
         private void Retire(Projectile projectile)
         {
+            projectile.TraceExpires = 0;
             if (!projectile.Active) return;
             projectile.Active = false;
             projectile.Line.enabled = false;

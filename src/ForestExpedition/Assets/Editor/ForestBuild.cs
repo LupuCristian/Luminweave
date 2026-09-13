@@ -78,6 +78,12 @@ namespace ForestExpedition.Editor
             if (!File.Exists(foleyCredits))
                 throw new FileNotFoundException("The recorded foley attribution must accompany the build.", foleyCredits);
             File.Copy(foleyCredits, Path.Combine(buildDirectory, "AUDIO-CREDITS.txt"), true);
+            var acknowledgments = new System.Text.StringBuilder("# Forest Expedition asset acknowledgments\n\n");
+            string[] sources = Directory.GetFiles(Path.Combine(Application.dataPath, "Art"), "*SOURCES.md");
+            Array.Sort(sources, StringComparer.Ordinal);
+            foreach (string source in sources)
+                acknowledgments.AppendLine(File.ReadAllText(source)).AppendLine();
+            File.WriteAllText(Path.Combine(buildDirectory, "ASSET-CREDITS.md"), acknowledgments.ToString());
             Debug.Log($"FOREST_BUILD_OK {report.summary.outputPath} ({report.summary.totalSize} bytes)");
         }
 
@@ -122,7 +128,7 @@ namespace ForestExpedition.Editor
         {
             PlayerSettings.companyName = "Forest Expedition";
             PlayerSettings.productName = "Forest Expedition";
-            PlayerSettings.bundleVersion = "0.4.0";
+            PlayerSettings.bundleVersion = "0.5.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;

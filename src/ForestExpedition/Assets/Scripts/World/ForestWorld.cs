@@ -53,13 +53,16 @@ namespace ForestExpedition.World
 
         public void EmitNoise(Vector3 point, float radius) { NoiseEmitted?.Invoke(point, radius); }
 
-        public void Initialize(WorldSettings configuration, ForestAssets library, Transform player, Camera camera)
+        public void Initialize(WorldSettings configuration, ForestAssets library, Transform player, Camera camera,
+            double initialOriginX = 0, double initialOriginZ = 0, WorldSampler sampler = null)
         {
+            if (sampler != null && sampler.Seed != configuration.Seed) throw new ArgumentException("World sampler seed must match world settings.");
             settings = configuration;
             assets = library;
             viewer = player;
             cameraView = camera;
-            Sampler = new WorldSampler(settings.Seed);
+            originX = initialOriginX; originZ = initialOriginZ;
+            Sampler = sampler ?? new WorldSampler(settings.Seed);
             RefreshQueue(true);
             StartCoroutine(Stream());
         }

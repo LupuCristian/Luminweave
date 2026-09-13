@@ -49,17 +49,43 @@ the receiver. The right hand releases the pistol grip to charge the handle after
 the left hand returns from the magazine to the handguard. Shot cycling reaches
 its rear stop 40 ms after the accepted shot, matching the recorded cycle attack.
 
-The body keeps shoulder roots attached to its posed torso, then fits both wrist
-contacts by moving the rigid weapon before solving its two fixed-length arm
-chains. A forward torso stance preserves normal eye relief. Axial adjustment
-preserves optical alignment where reach permits it; an overhead target beyond
-the actual arm arc lowers the complete rifle beside the eye until both contacts
-fit. The barrel keeps its direction while the optic naturally leaves the eye;
-the lateral clearance prevents the scope housing from crossing the camera. The final endpoint
-guard also prevents physics-held objects or swimming targets from stretching
-the skin while those contacts are temporarily outside reach. Native first-person
-diagnostics measure actual bone lengths, shoulder and grip errors throughout
-walking, sprinting, crouching, firing, both reload phases and steep view angles.
+The support hand uses an underhand cylinder grip at rifle-local
+`(0, 0.005, 0.180)` metres. Its finger row follows the handguard's length;
+individual finger profiles were fitted against the actual wooden surface and
+trigger. Reload contact blends follow the magazine and right charging-handle
+phases. Native distal-finger measurements verify the imported rig's handedness
+and flexion axes. The same fingers retain their separate carrying and swimming
+states, with no skin scaling or changes to authored limb lengths.
+
+The stock is seated against an actual triangle of the skinned jacket near bind
+`(0.140, 1.460, 0.091002)` metres. `SkinnedShoulderContact` caches three vertices,
+their bind poses and bone weights at initialization. Six fixed iterations fit
+the arms and head and re-evaluate that weighted cloth contact; ordinary play
+does not bake the body mesh. The held rifle uses a 35° bladed torso stance and
+up to 20° of continuous side bend as its pitch rises or falls. Its whole-body
+weight shift enters the planted-foot and pelvis-height solve before the arms
+are posed, preserving shoulder seams and grounded feet.
+
+The eye follows the grounded body and physical optic fit, including its
+100–186 mm eye-relief range. The head rotates about its existing neck pivot
+with at most 75 mm of positional adjustment. Crouching does not shorten full-ADS
+eye relief. There is no branch that teleports the rifle behind an upward gaze.
+Close-world obstruction pivots the rifle about the measured stock contact and
+suppresses an unusable sight; actual swept muzzle obstruction still determines
+whether a shot can leave the barrel. The final arm endpoint guard bounds
+temporary unreachable carrying, swimming or handling targets.
+
+`FirstPersonExplorer` owns the 18 mm camera near plane; atmospheric setup must
+not overwrite it. Native first-person diagnostics record that actual value,
+fixed bone lengths, shoulder/grip error, independently baked cloth-to-stock
+contact, model-eye alignment and head displacement. They inspect named skin and
+equipment triangles inside the actual camera frustum at its near plane, 15 mm
+and 1 mm, throughout an overhead/recovery sweep and at 95° FOV. A plane-crossing
+check is not a universal closed-mesh penetration test, so actual screenshots
+remain required. Player-space rifle motion and eye motion are measured every
+frame to expose a transition pop; legitimate ground obstruction is reported
+separately from an unobstructed sight failure. Paused external diagnostic orbits
+explicitly exclude the embodied layer and retain control of their camera.
 
 Rebuild from the repository root:
 

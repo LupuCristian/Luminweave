@@ -1,4 +1,5 @@
 using UnityEngine;
+using ForestExpedition.Rendering;
 
 namespace ForestExpedition.World
 {
@@ -7,6 +8,7 @@ namespace ForestExpedition.World
     {
         private ForestWorld world;
         private AudioSource sound;
+        private AcousticEmitter propagation;
         private AudioClip creak, thud;
         private float nextContact;
 
@@ -19,10 +21,11 @@ namespace ForestExpedition.World
             sound.minDistance = 5;
             sound.maxDistance = 100;
             sound.dopplerLevel = 0.15f;
+            propagation = gameObject.AddComponent<AcousticEmitter>(); propagation.Initialize(sound, ignoredRoot: transform);
             creak = Resources.Load<AudioClip>("ForestAudio/tree_creak");
             thud = Resources.Load<AudioClip>("ForestFoley/wood03");
             sound.pitch = 0.75f;
-            if (creak != null) sound.PlayOneShot(creak, 0.85f);
+            if (creak != null) propagation.Play(creak, 0.85f, .75f, true);
             world?.EmitNoise(transform.position, 45);
         }
 
@@ -35,7 +38,7 @@ namespace ForestExpedition.World
             nextContact = Time.time + 0.65f;
             ContactPoint contact = collision.GetContact(0);
             sound.pitch = Mathf.Lerp(0.62f, 0.85f, Mathf.Clamp01(speed / 9));
-            if (thud != null) sound.PlayOneShot(thud, Mathf.Clamp01(speed / 5));
+            if (thud != null) propagation.Play(thud, Mathf.Clamp01(speed / 5), sound.pitch, true);
             world?.ReportImpact(contact.point, contact.normal, Mathf.Clamp(speed * 8, 12, 60));
         }
     }

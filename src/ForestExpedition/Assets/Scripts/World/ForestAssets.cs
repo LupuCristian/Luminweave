@@ -21,6 +21,7 @@ namespace ForestExpedition.World
         public GameObject Trout;
         public GameObject Raven;
         public GameObject Deer;
+        public GameObject Rabbit;
         public GameObject ExplorerBody;
         public GameObject Rifle;
         public Material[] WildlifeMaterials;

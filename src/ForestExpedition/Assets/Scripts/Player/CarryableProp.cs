@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace ForestExpedition.Player
 {
@@ -9,9 +10,11 @@ namespace ForestExpedition.Player
         private Collider[] shapes;
         private Collider ignoredPlayer;
         private float collisionRestoreAt;
+        private Vector3[] contactPoints = System.Array.Empty<Vector3>();
         public Rigidbody Body { get; private set; }
         public string DisplayName { get; private set; } = "Object";
         public bool IsHeld { get; private set; }
+        internal IReadOnlyList<Vector3> ContactPoints => contactPoints;
 
         private void Awake()
         {
@@ -22,6 +25,15 @@ namespace ForestExpedition.Player
         public void Initialize(string displayName)
         {
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? "Object" : displayName;
+        }
+
+        internal void SetContactPoints(Vector3[] points) => contactPoints = points;
+
+        public float MinimumSupport(Vector3 normal, Quaternion rotation)
+        {
+            float minimum = float.PositiveInfinity;
+            foreach (Vector3 point in contactPoints) minimum = Mathf.Min(minimum, Vector3.Dot(normal, rotation * point));
+            return contactPoints.Length > 0 ? minimum : 0;
         }
 
         public void SetHeld(bool held, Collider player)
