@@ -11,9 +11,9 @@
     "sha256": "31f6c7bd5caea8856c4aafca8461f38a3c8bfdd3d8f05c898e403b9475e54562"
   },
   "file": "Models/explorer_body.fbx",
-  "sha256": "be63b99f2a37d73cf6010576bc8662990ed9dba776ac5ca2eda6e7ffde0b4f91",
-  "triangles": 106538,
-  "skinTriangles": 26426,
+  "sha256": "45125b25f9ddc1686edadd8e1570e3fdc8c05d0b405c6f1ea6d15fa185ca5abf",
+  "triangles": 107430,
+  "skinTriangles": 27318,
   "bones": {
     "UpperArm_L": [
       -0.23499999940395355,
@@ -301,6 +301,9 @@
   "roundtripVerified": true,
   "fingerDeformationMetres": 0.04184606336641096,
   "kneeDeformationMetres": 0.17876530755649767,
+  "gloveBoundaryEdges": 0,
+  "wristContinuationMetres": 0.095,
+  "cuffWeights": "Interpolated from the continuous arm surface; transitions back to source garment weights above the wrist",
   "sleeveNormalMinimumOutwardDot": 0.8671086132526398,
   "sleeveNormalMeanOutwardDot": 0.9815887042984416,
   "smoothSkinFaceFraction": 1.0,

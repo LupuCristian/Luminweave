@@ -43,8 +43,14 @@ is `https://opengameart.org/sites/default/files/fps%20arms.7z`, SHA-256
 The rest-pose blend is checked against
 `5c41f224f40525fa2f09c1168b3df638fc0b401ba5e59ae7fad6f88369fd6f82`.
 Only mesh and armature data are appended, with scripts disabled and source
-animation removed. The glove wrist continuation is fitted inside the jacket;
-the obsolete external cuff is omitted to avoid overlap.
+animation removed. The original glove surface continues 9.5 cm above the wrist
+under the jacket and its hidden end is closed. Only that hidden extension tapers;
+the anatomical wrist keeps its full width. Jacket cuff weights are interpolated
+from the same continuous arm surface, with a smooth transition to the original
+garment weights higher on the forearm. This removes residual torso influence
+at the cuff and prevents the two source skins pulling apart during a raised-arm
+pose. Finger topology, bind pivots, grip markers and limb lengths are retained.
+The obsolete external cuff is omitted to avoid overlapping sleeve geometry.
 
 ## Materials
 

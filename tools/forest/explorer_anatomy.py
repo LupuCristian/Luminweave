@@ -7,6 +7,8 @@ import hashlib,json,math,shutil,zipfile
 from pathlib import Path
 import bpy,bmesh
 from mathutils import Matrix,Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 from mathutils.kdtree import KDTree
 
 BASE_COMMIT="a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
@@ -199,16 +201,54 @@ def add_body(builder,rig,hands):
         sole=min(v.co.z for v in footwear.data.vertices if v.co.x*sign>0)
         marker=bpy.data.objects.new("Sole_"+side,None);bpy.context.collection.objects.link(marker)
         marker.location=builder.point(sign*.14,sole,.075);marker.parent=rig
-    # Preserve the proven glove/finger surface and wrist cuff, replacing the
-    # old anatomical sleeve with the source jacket's continuous shoulder skin.
+    # The two licensed source rigs use different wrist blends. Match the
+    # jacket cuff to the continuous arm before trimming the hidden glove
+    # extension; residual torso weights otherwise pull an open notch away from
+    # the hand when the rifle rises. Retain the source jacket blend at the elbow.
+    hands.data.calc_loop_triangles()
+    arm_triangles=[tuple(triangle.vertices) for triangle in hands.data.loop_triangles]
+    arm_surface=BVHTree.FromPolygons([vertex.co for vertex in hands.data.vertices],arm_triangles,all_triangles=True)
+    outfit=next(o for o in objects if o.name=="ExplorerOutfitSkin")
+    for vertex in outfit.data.vertices:
+        if abs(vertex.co.x)<.23 or not .83<vertex.co.z<1.02:continue
+        old={outfit.vertex_groups[g.group].name:g.weight for g in vertex.groups}
+        side="R" if vertex.co.x>0 else "L"
+        if sum(old.get(name+"_"+side,0) for name in ("Forearm","Hand"))<.8:continue
+        nearest_point,_,nearest_index,_=arm_surface.find_nearest(vertex.co)
+        triangle=arm_triangles[nearest_index]
+        factors=barycentric_transform(nearest_point,*(hands.data.vertices[i].co for i in triangle),Vector((1,0,0)),Vector((0,1,0)),Vector((0,0,1)))
+        source={}
+        for index,factor in zip(triangle,factors):
+            for influence in hands.data.vertices[index].groups:
+                name=hands.vertex_groups[influence.group].name
+                source[name]=source.get(name,0)+influence.weight*max(0,factor)
+        blend=max(0,min(1,(1.02-vertex.co.z)/.08));blend=blend*blend*(3-2*blend)
+        combined={name:old.get(name,0)*(1-blend)+source.get(name,0)*blend for name in old.keys()|source.keys()}
+        total=sum(combined.values())
+        for group in outfit.vertex_groups:group.remove([vertex.index])
+        for name,value in combined.items():
+            if value<.00001:continue
+            group=outfit.vertex_groups.get(name) or outfit.vertex_groups.new(name=name)
+            group.add([vertex.index],value/total,"REPLACE")
+    # Preserve the real glove and a 9.5 cm continuous leather undercuff. Its
+    # closed upper end stays beneath the jacket even through wrist extension.
+    # The previous 3 cm, 60%-radius open cut could expose background at the seam.
     bm=bmesh.new();bm.from_mesh(hands.data)
-    remove=[v for v in bm.verts if v.co.z>.89]
-    bmesh.ops.delete(bm,geom=remove,context="VERTS");bm.to_mesh(hands.data);bm.free()
+    remove=[v for v in bm.verts if v.co.z>.95]
+    bmesh.ops.delete(bm,geom=remove,context="VERTS")
+    openings=[edge for edge in bm.edges if edge.is_boundary]
+    bmesh.ops.holes_fill(bm,edges=openings,sides=0)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bm.to_mesh(hands.data);bm.free()
     for vertex in hands.data.vertices:
         if vertex.co.z<=.856:continue
         side=1 if vertex.co.x>0 else -1
         centre=builder.point(side*(.28-(vertex.co.z-.855)*.044),vertex.co.z,.025-(vertex.co.z-.855)*.047)
-        inset=1-.4*min(1,(vertex.co.z-.856)/.018)
+        # Taper only the hidden gauntlet, keeping the anatomical wrist full.
+        # A full-radius extension intersects the close-fitting jacket above
+        # its cuff even though the two meshes now share deformation weights.
+        taper=max(0,min(1,(vertex.co.z-.862)/.032));taper=taper*taper*(3-2*taper)
+        inset=1-.50*taper
         vertex.co=centre+(vertex.co-centre)*inset
     for face in hands.data.polygons:face.material_index=1
     return objects,materials,{"repository":"https://github.com/makehumancommunity/makehuman/tree/"+BASE_COMMIT,

@@ -335,6 +335,9 @@ def export(rig, meshes, extra_materials=None, body_source=None):
         if max(abs(a-b) for a,b in zip(expected_point,actual))>.001: raise ValueError("Explorer grip changed: "+name)
     skin=next(obj for obj in imported if obj.name.startswith("ExplorerArmsSkin"))
     if not skin.data.uv_layers or not any(m.type=="ARMATURE" for m in skin.modifiers): raise ValueError("Missing continuous skin/UV")
+    glove_topology=bmesh.new();glove_topology.from_mesh(skin.data)
+    open_glove_edges=sum(edge.is_boundary for edge in glove_topology.edges);glove_topology.free()
+    if open_glove_edges:raise ValueError("The fitted glove wrist must be closed beneath the jacket")
     outfit=next((o for o in imported if o.name.startswith("ExplorerOutfitSkin")),skin)
     arm_normals=[]
     for face in outfit.data.polygons:
@@ -374,6 +377,8 @@ def export(rig, meshes, extra_materials=None, body_source=None):
         "triangles":sum(len(p.vertices)-2 for obj in imported for p in obj.data.polygons),
         "skinTriangles":sum(len(p.vertices)-2 for p in skin.data.polygons),"bones":expected,"markers":markers,
         "roundtripVerified":True,"fingerDeformationMetres":displacement,"kneeDeformationMetres":knee_displacement,
+        "gloveBoundaryEdges":open_glove_edges,"wristContinuationMetres":.095,
+        "cuffWeights":"Interpolated from the continuous arm surface; transitions back to source garment weights above the wrist",
         "sleeveNormalMinimumOutwardDot":min(arm_normals),"sleeveNormalMeanOutwardDot":sum(arm_normals)/len(arm_normals),
         "smoothSkinFaceFraction":sum(p.use_smooth for p in skin.data.polygons)/len(skin.data.polygons),"units":"metres","up":"+Y","forward":"+Z",
         "dimensionsMetresXYZ":[upper.x-lower.x,upper.z-lower.z,upper.y-lower.y],"materials":[{"name":name,"prefix":prefix,"source":slug,
