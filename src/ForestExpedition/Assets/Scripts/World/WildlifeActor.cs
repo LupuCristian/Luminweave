@@ -36,6 +36,7 @@ namespace ForestExpedition.World
         public WildlifeMood Mood => awareness.Mood;
         public WildlifeActivity Activity { get; private set; }
         public bool ShowcaseFrozen { get; set; }
+        public int SpawnRevision => placements;
 
         public void Initialize(WildlifeKind species, int ordinal, Transform model, ForestWorld forest,
             FirstPersonExplorer player, WildlifePopulation owner = null)

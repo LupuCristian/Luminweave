@@ -16,6 +16,7 @@ namespace ForestExpedition.UI
         private GUIStyle small;
         private GUIStyle button;
         private GUIStyle centered;
+        private GUIStyle ammunition;
         private float startedAt;
         private bool recordedStart;
 
@@ -52,12 +53,14 @@ namespace ForestExpedition.UI
         {
             GUI.Label(new Rect(30, 26, 300, 22), "F O R E S T   E X P E D I T I O N", eyebrow);
             var center = new Vector2(width * 0.5f, height * 0.5f);
-            Fill(new Rect(center.x - 1, center.y - 1, 2, 2), new Color(1, 1, 0.93f, 0.8f));
+            var aiming = explorer.RifleSelected ? explorer.Rifle.AimBlend : 0;
+            var reticleAlpha = (1 - aiming) * (explorer.IsSprinting ? 0.2f : 0.8f);
+            Fill(new Rect(center.x - 1, center.y - 1, 2, 2), new Color(1, 1, 0.93f, reticleAlpha));
             if (!string.IsNullOrEmpty(explorer.InteractionPrompt))
                 GUI.Label(new Rect(center.x - 280, center.y + 25, 560, 30), explorer.InteractionPrompt, centered);
 
             var observed = explorer.ObservedEntity;
-            if (observed != null && observed.IsAlive)
+            if (observed != null && observed.IsAlive && observed.Health < observed.MaxHealth)
             {
                 GUI.Label(new Rect(center.x - 180, center.y - 61, 360, 25), observed.DisplayName, centered);
                 Fill(new Rect(center.x - 55, center.y - 32, 110, 3), new Color(0, 0, 0, 0.55f));
@@ -120,10 +123,17 @@ namespace ForestExpedition.UI
             if (explorer.RifleSelected && explorer.Carrying == null)
             {
                 var weapon = explorer.Rifle;
-                GUI.Label(new Rect(width - 250, height - 104, 220, 27),
-                    weapon.IsReloading ? "RELOADING…" : weapon.Ammunition + " / " + weapon.Reserve + "    ·    FIELD RIFLE", small);
-                if (explorer.IsUnderwater) GUI.Label(new Rect(width - 250, height - 78, 220, 25), "Surface before firing", small);
-                else if (weapon.Ammunition == 0) GUI.Label(new Rect(width - 250, height - 78, 220, 25), "R  reload", small);
+                var x = width - 186;
+                GUI.Label(new Rect(x, height - 119, 74, 38), weapon.Ammunition.ToString("00"), ammunition);
+                GUI.Label(new Rect(x + 81, height - 102, 76, 23), "/ " + weapon.Reserve, small);
+                Fill(new Rect(x, height - 79, 156, 2), new Color(0, 0, 0, 0.45f));
+                var fill = weapon.IsReloading ? weapon.ReloadProgress : weapon.Ammunition / (float)RifleWeapon.MagazineCapacity;
+                Fill(new Rect(x, height - 79, 156 * fill, 2), weapon.Ammunition <= 5 && !weapon.IsReloading
+                    ? new Color(0.86f, 0.48f, 0.3f) : Muted);
+                var status = weapon.IsReloading ? "RELOADING" : "FIELD RIFLE";
+                if (explorer.IsUnderwater) status = "SURFACE TO FIRE";
+                else if (weapon.Ammunition == 0 && !weapon.IsReloading) status = "R  RELOAD";
+                GUI.Label(new Rect(x, height - 68, 160, 23), status, small);
             }
         }
 
@@ -157,6 +167,8 @@ namespace ForestExpedition.UI
             button.active.textColor = Color.white;
             centered = TextStyle(13, Paper);
             centered.alignment = TextAnchor.MiddleCenter;
+            ammunition = TextStyle(30, Paper);
+            ammunition.alignment = TextAnchor.MiddleRight;
         }
 
         private static GUIStyle TextStyle(int size, Color color)

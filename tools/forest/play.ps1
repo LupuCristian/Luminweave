@@ -4,6 +4,10 @@ param(
     [switch] $QuitAfterCapture,
     [switch] $CaptureUi,
     [switch] $Flashlight,
+    [string] $FirstPersonReport,
+    [switch] $QuitAfterFirstPerson,
+    [string] $ImpactReport,
+    [switch] $QuitAfterImpact,
     [string] $SmokeReport,
     [switch] $QuitAfterSmokeTest,
     [string] $BallisticReport,
@@ -26,6 +30,7 @@ param(
     [ValidateRange(0, 3000)] [float] $SkyFill = 40,
     [ValidateRange(20, 10000)] [float] $SkyLux = 500,
     [ValidateRange(0, 8)] [float] $AmbientLight = 1.8,
+    [ValidateRange(0, 500)] [float] $EquipmentFill = 180,
     [ValidateSet('d3d11', 'd3d12')] [string] $GraphicsApi = 'd3d11'
 )
 
@@ -33,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 if ($View -in @('deer', 'raven', 'trout') -and -not $CapturePath) {
     throw 'Close wildlife inspection views require -CapturePath; use -View wildlife for ordinary play.'
 }
-if ((@($CapturePath, $SmokeReport, $BallisticReport, $EcologyReport, $SoakReport) | Where-Object { $_ }).Count -gt 1) {
+if ((@($CapturePath, $SmokeReport, $BallisticReport, $EcologyReport, $SoakReport, $FirstPersonReport, $ImpactReport) | Where-Object { $_ }).Count -gt 1) {
     throw 'Run visual capture, smoke checks and sustained traversal separately.'
 }
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
@@ -60,8 +65,17 @@ $arguments += ' --fov ' + $FieldOfView.ToString($culture)
 $arguments += ' --rain ' + $Rain.ToString($culture)
 $arguments += ' --sky-fill ' + $SkyFill.ToString($culture) + ' --ambient-light ' + $AmbientLight.ToString($culture)
 $arguments += ' --sky-lux ' + $SkyLux.ToString($culture)
+$arguments += ' --equipment-fill ' + $EquipmentFill.ToString($culture)
 if (-not $Clouds) { $arguments += ' --clear-sky' }
 if ($Flashlight) { $arguments += ' --flashlight' }
+if ($FirstPersonReport) {
+    $arguments += ' --first-person-report "' + [System.IO.Path]::GetFullPath($FirstPersonReport) + '"'
+    if ($QuitAfterFirstPerson) { $arguments += ' --quit-after-first-person' }
+}
+if ($ImpactReport) {
+    $arguments += ' --impact-report "' + [System.IO.Path]::GetFullPath($ImpactReport) + '"'
+    if ($QuitAfterImpact) { $arguments += ' --quit-after-impact' }
+}
 $arguments += ' --sun-elevation ' + $SunElevation.ToString($culture) + ' --sun-azimuth ' + $SunAzimuth.ToString($culture)
 if ($CapturePath) {
     $resolvedCapture = [System.IO.Path]::GetFullPath($CapturePath)

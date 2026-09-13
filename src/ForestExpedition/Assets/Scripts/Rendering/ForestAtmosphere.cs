@@ -54,6 +54,7 @@ namespace ForestExpedition.Rendering
             EnableFrameFeature(data, FrameSettingsField.Refraction);
             EnableFrameFeature(data, FrameSettingsField.SSR);
             EnableFrameFeature(data, FrameSettingsField.SSAO);
+            EnableFrameFeature(data, FrameSettingsField.Decals);
             EnableFrameFeature(data, FrameSettingsField.AtmosphericScattering);
             EnableFrameFeature(data, FrameSettingsField.Volumetrics);
             EnableFrameFeature(data, FrameSettingsField.ReprojectionForVolumetrics);
@@ -106,6 +107,28 @@ namespace ForestExpedition.Rendering
             var additional = node.AddComponent<HDAdditionalLightData>();
             additional.interactsWithSky = false;
             additional.affectSpecular = false;
+            additional.volumetricDimmer = 0;
+        }
+
+        /// <summary>A restrained soft bounce keeps held materials readable beneath the canopy.</summary>
+        public static void CreateExplorerFill(Camera camera)
+        {
+            var node = new GameObject("Soft sky bounce on held equipment");
+            node.transform.SetParent(camera.transform, false);
+            node.transform.localPosition = new Vector3(-0.2f, 0.55f, 0.65f);
+            var fill = node.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.range = 2.2f;
+            fill.lightUnit = UnityEngine.Rendering.LightUnit.Candela;
+            fill.intensity = RenderingArgument("--equipment-fill", 180f, 0f, 500f);
+            fill.color = new Color(0.78f, 0.85f, 0.92f);
+            fill.shadows = LightShadows.None;
+            var additional = node.AddComponent<HDAdditionalLightData>();
+            additional.SetLightLayer(UnityEngine.Rendering.HighDefinition.RenderingLayerMask.RenderingLayer2,
+                UnityEngine.Rendering.HighDefinition.RenderingLayerMask.RenderingLayer2);
+            // Metal has almost no diffuse response; a broad highlight reveals the receiver's surface.
+            additional.affectSpecular = true;
+            additional.shapeRadius = 0.3f;
             additional.volumetricDimmer = 0;
         }
 

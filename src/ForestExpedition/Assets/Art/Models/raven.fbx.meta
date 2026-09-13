@@ -37,6 +37,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ExplorerFabric
+    second: {fileID: 2100000, guid: b5a4edcf2921f774a8a4901b552efc91, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: ExplorerGloves
     second: {fileID: 2100000, guid: 223fd40f98f8f104391df7b729935dcd, type: 2}
   - first:
@@ -44,6 +49,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: ExplorerJacket
     second: {fileID: 2100000, guid: 7204bbd21ffb5e04d807d8357f9ad3d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ExplorerLeather
+    second: {fileID: 2100000, guid: e809a6b89cbbc78439f67ea34d9b24e3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -116,7 +126,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 0
+    isReadable: 1
   meshes:
     lODScreenPercentages: []
     globalScale: 1

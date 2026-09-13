@@ -74,6 +74,10 @@ namespace ForestExpedition.Editor
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException($"Forest build failed: {report.summary.result}; " +
                     $"{report.summary.totalErrors} errors. See the Unity build log.");
+            string foleyCredits = Path.Combine(Application.dataPath, "Resources/ForestFoley/CREDITS.txt");
+            if (!File.Exists(foleyCredits))
+                throw new FileNotFoundException("The recorded foley attribution must accompany the build.", foleyCredits);
+            File.Copy(foleyCredits, Path.Combine(buildDirectory, "AUDIO-CREDITS.txt"), true);
             Debug.Log($"FOREST_BUILD_OK {report.summary.outputPath} ({report.summary.totalSize} bytes)");
         }
 
@@ -118,7 +122,7 @@ namespace ForestExpedition.Editor
         {
             PlayerSettings.companyName = "Forest Expedition";
             PlayerSettings.productName = "Forest Expedition";
-            PlayerSettings.bundleVersion = "0.3.0";
+            PlayerSettings.bundleVersion = "0.4.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;

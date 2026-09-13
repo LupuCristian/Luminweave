@@ -11,21 +11,22 @@ namespace ForestExpedition.Player
         private static bool diagnostic;
         private static Vector2 diagnosticMovement, diagnosticLook;
         private static bool diagnosticSprint, diagnosticDescend, diagnosticAscend, diagnosticJump;
+        private static bool diagnosticAim, diagnosticFire, diagnosticReload;
         public static Vector2 Movement => diagnostic ? diagnosticMovement : RawMovement;
         public static Vector2 Look => diagnostic ? diagnosticLook : RawLook;
         public static bool Sprint => diagnostic ? diagnosticSprint : RawSprint;
         public static bool Crouch => diagnostic ? diagnosticDescend : RawCrouch;
         public static bool Jump => diagnostic ? diagnosticJump : RawJump;
         public static bool Ascend => diagnostic ? diagnosticAscend : RawAscend;
-        public static bool Reload => !diagnostic && RawReload;
+        public static bool Reload => diagnostic ? diagnosticReload : RawReload;
         public static bool SelectStick => !diagnostic && RawSelectStick;
         public static bool SelectRifle => !diagnostic && RawSelectRifle;
-        public static bool FireHeld => !diagnostic && RawFireHeld;
+        public static bool FireHeld => diagnostic ? diagnosticFire : RawFireHeld;
         public static bool Confirm => !diagnostic && RawConfirm;
         public static bool Flashlight => !diagnostic && RawFlashlight;
         public static bool Interact => !diagnostic && RawInteract;
         public static bool Swing => !diagnostic && RawSwing;
-        public static bool Inspect => !diagnostic && RawInspect;
+        public static bool Inspect => diagnostic ? diagnosticAim : RawInspect;
 
         public static void SetDiagnosticInput(Vector2 movement, Vector2 look, bool sprint, bool descend, bool ascend)
         {
@@ -40,8 +41,17 @@ namespace ForestExpedition.Player
 
         public static void ClearDiagnosticInput()
         {
-            diagnostic = diagnosticAscend = diagnosticJump = false;
+            diagnostic = diagnosticAscend = diagnosticJump = diagnosticSprint = diagnosticDescend = false;
             diagnosticMovement = diagnosticLook = Vector2.zero;
+            diagnosticAim = diagnosticFire = diagnosticReload = false;
+        }
+
+        public static void SetDiagnosticActions(bool aim, bool fire = false, bool reload = false)
+        {
+            diagnostic = true;
+            diagnosticAim = aim;
+            diagnosticFire = fire;
+            diagnosticReload = reload;
         }
 
 #if ENABLE_INPUT_SYSTEM

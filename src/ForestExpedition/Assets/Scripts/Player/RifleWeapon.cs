@@ -30,7 +30,9 @@ namespace ForestExpedition.Player
         private Quaternion magazineRotation, triggerRotation;
         private float cameraRecovery, recoilVelocity, reloadElapsed;
         private Vector2 sway;
-        private Quaternion previousViewRotation;
+        private Vector3 positionInertia, positionInertiaVelocity;
+        private float sprintBlend, obstructionBlend, landingOffset, landingVelocity;
+        private bool firingHeld;
         private GameObject flightRoot, impactRoot, audioRoot;
         public RifleAudio Sound { get; private set; }
         public BallisticProjectileSystem Projectiles { get; private set; }
@@ -40,6 +42,10 @@ namespace ForestExpedition.Player
         public int Ammunition { get; private set; } = MagazineCapacity;
         public int Reserve { get; private set; } = 150;
         public bool IsReloading => reloadRemaining > 0;
+        public float AimBlend => aimBlend;
+        public float ReloadProgress => IsReloading ? Mathf.Clamp01(reloadElapsed / 2.05f) : 0;
+        public float CloseClearance { get; private set; } = 1;
+        public float TriggerPull => Mathf.Clamp01(cooldown / 0.14f);
         public Vector3 RightGripPosition => rightGrip != null ? rightGrip.position : transform.TransformPoint(new Vector3(0, -0.1f, 0));
         public Vector3 LeftGripPosition => leftGrip != null
             ? leftGrip.position - transform.forward * 0.055f
@@ -99,7 +105,11 @@ namespace ForestExpedition.Player
                     if (node.name == "RifleTrigger") trigger = node;
                 }
                 foreach (var shape in visual.GetComponentsInChildren<Collider>()) shape.enabled = false;
-                foreach (var renderer in visual.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = ShadowCastingMode.Off;
+                foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
+                {
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.renderingLayerMask = ExplorerBody.RenderingLayer;
+                }
             }
             if (muzzle == null)
             {
@@ -119,10 +129,10 @@ namespace ForestExpedition.Player
             Sound = audioRoot.AddComponent<RifleAudio>();
             Sound.Initialize();
             explorer.PauseChanged += OnPauseChanged;
+            explorer.Landed += OnLanded;
             if (magazine != null) { magazineRest = magazine.localPosition; magazineRotation = magazine.localRotation; }
             if (bolt != null) boltRest = bolt.localPosition;
             if (trigger != null) triggerRotation = trigger.localRotation;
-            previousViewRotation = view.transform.rotation;
             impactRoot = new GameObject("Ballistic impact presentation");
             BallisticEffects = impactRoot.AddComponent<BallisticImpactEffects>();
             BallisticEffects.Initialize();
@@ -130,22 +140,19 @@ namespace ForestExpedition.Player
             Projectiles = flightRoot.AddComponent<BallisticProjectileSystem>();
             Projectiles.Initialize(explorer, BallisticEffects);
             CreateCases();
-            UpdatePose(0, 0);
+            UpdatePose(0, 0, 0);
         }
 
         public void Tick(float seconds, bool aiming, bool firing, bool reload, float gait, float speed)
         {
+            firingHeld = firing;
             cooldown = Mathf.Max(0, cooldown - seconds);
             recoil = Mathf.SmoothDamp(recoil, 0, ref recoilVelocity, 0.115f, 15, seconds);
             var recovered = Mathf.Min(cameraRecovery, seconds * 1.15f);
             cameraRecovery -= recovered;
             if (recovered > 0) explorer.AddViewRecoil(-recovered, 0);
-            var viewDelta = Quaternion.Inverse(previousViewRotation) * view.transform.rotation;
-            previousViewRotation = view.transform.rotation;
-            var angles = viewDelta.eulerAngles;
-            var desiredSway = new Vector2(Mathf.DeltaAngle(0, angles.y), Mathf.DeltaAngle(0, angles.x));
-            sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(desiredSway, 4), 1 - Mathf.Exp(-seconds * 8));
-            aimBlend = Mathf.Lerp(aimBlend, aiming ? 1 : 0, 1 - Mathf.Exp(-seconds * 11));
+            var desiredSway = explorer.ViewAngularVelocity * 0.012f;
+            sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(desiredSway, 5), 1 - Mathf.Exp(-seconds * 8));
             if (reload) BeginReload();
             if (reloadRemaining > 0)
             {
@@ -160,7 +167,8 @@ namespace ForestExpedition.Player
                 }
             }
             else if (firing) TryFire();
-            UpdatePose(gait, speed);
+            aimBlend = Mathf.Lerp(aimBlend, aiming && explorer.IsAimingRifle ? 1 : 0, 1 - Mathf.Exp(-seconds * 13));
+            UpdatePose(gait, speed, seconds);
             UpdateMechanism();
         }
 
@@ -239,7 +247,7 @@ namespace ForestExpedition.Player
             {
                 var removal = IsReloading ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.1f, 0.48f, reloadElapsed))
                     * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.0f, 1.45f, reloadElapsed))) : 0;
-                magazine.localPosition = magazineRest + new Vector3(-0.025f, -0.2f, -0.035f) * removal;
+                magazine.localPosition = magazineRest + new Vector3(-0.045f, -0.14f, 0.015f) * removal;
                 magazine.localRotation = magazineRotation * Quaternion.Euler(removal * 19, 0, -removal * 8);
             }
             if (bolt != null)
@@ -267,15 +275,44 @@ namespace ForestExpedition.Player
             return true;
         }
 
-        private void UpdatePose(float gait, float speed)
+        private void UpdatePose(float gait, float speed, float seconds)
         {
-            var bob = Mathf.Clamp01(speed / 4) * (1 - aimBlend * 0.85f);
-            var reloadPhase = IsReloading ? Mathf.Sin(Mathf.Clamp01(reloadRemaining / 2.05f) * Mathf.PI) : 0;
-            transform.localPosition = Vector3.Lerp(new Vector3(0.17f, -0.1f, 0.45f), new Vector3(0, -0.075f, 0.28f), aimBlend)
-                + new Vector3(Mathf.Sin(gait) * bob * 0.008f, Mathf.Sin(gait * 2) * bob * 0.007f - reloadPhase * 0.15f, -recoil * 0.045f);
-            transform.localPosition += new Vector3(-sway.x, sway.y, 0) * (0.003f * (1 - aimBlend * 0.65f));
-            transform.localRotation = Quaternion.Euler(-recoil * 4.5f + reloadPhase * 20 - sway.y * 0.25f,
-                (1 - aimBlend) * -10 + reloadPhase * -23 - sway.x * 0.35f, reloadPhase * -28 + recoil * 0.8f);
+            float response = seconds > 0 ? 1 - Mathf.Exp(-seconds * 10) : 1;
+            sprintBlend = Mathf.Lerp(sprintBlend, explorer.IsSprinting && !IsReloading && !firingHeld && cooldown <= 0 ? 1 : 0, response);
+            CloseClearance = Physics.SphereCast(view.transform.position, 0.065f, view.transform.forward,
+                out RaycastHit obstacle, 0.95f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                ? obstacle.distance : 1;
+            obstructionBlend = Mathf.Lerp(obstructionBlend, 1 - Mathf.InverseLerp(0.20f, 0.86f, CloseClearance), response);
+            if (seconds > 0)
+            {
+                Vector3 inertialTarget = Vector3.ClampMagnitude(-explorer.LocalAcceleration * 0.0016f, 0.035f);
+                positionInertia = Vector3.SmoothDamp(positionInertia, inertialTarget, ref positionInertiaVelocity, 0.13f, 1, seconds);
+                landingOffset = Mathf.SmoothDamp(landingOffset, 0, ref landingVelocity, 0.20f, 2, seconds);
+            }
+            float bob = Mathf.Clamp01(speed / 3) * (1 - aimBlend * 0.90f) * (explorer.IsGrounded ? 1 : 0.15f);
+            float reloadPose = IsReloading ? Mathf.Sin(ReloadProgress * Mathf.PI) : 0;
+            float breath = Mathf.Sin(Time.time * 1.65f) * 0.0013f * (1 - aimBlend * 0.7f);
+            Vector3 position = Vector3.Lerp(new Vector3(0.20f, -0.17f, 0.40f), new Vector3(0, -0.075f, 0.265f), aimBlend);
+            position += new Vector3(-0.025f, -0.075f, -0.055f) * sprintBlend;
+            // Bring the receiver up and cant it toward the support hand so the
+            // magazine exchange remains visible below the sight line.
+            position += new Vector3(-0.08f, 0.24f, 0.055f) * reloadPose;
+            position += new Vector3(0.025f, -0.055f, -0.18f) * obstructionBlend;
+            position += new Vector3(Mathf.Sin(gait) * bob * Mathf.Lerp(0.007f, 0.016f, sprintBlend),
+                -Mathf.Cos(gait * 2) * bob * Mathf.Lerp(0.005f, 0.015f, sprintBlend) + breath + landingOffset,
+                -recoil * 0.043f - (explorer.IsCrouching ? 0.018f : 0));
+            position += positionInertia * (1 - aimBlend * 0.7f)
+                + new Vector3(-sway.x, sway.y, 0) * (0.0028f * (1 - aimBlend * 0.75f));
+            transform.localPosition = position;
+            transform.localRotation = Quaternion.Euler(-recoil * 4.4f - reloadPose * 9 + sprintBlend * 22
+                + obstructionBlend * 24 - sway.y * 0.42f - landingOffset * 32,
+                (1 - aimBlend) * -8 + reloadPose * -15 - sprintBlend * 12 - sway.x * 0.45f,
+                reloadPose * -48 - sprintBlend * 18 + recoil * 0.7f + Mathf.Sin(gait) * bob * Mathf.Lerp(0.65f, 2.5f, sprintBlend));
+        }
+
+        private void OnLanded(float speed)
+        {
+            landingVelocity -= Mathf.Clamp((speed - 2) * 0.055f, 0, 0.65f);
         }
 
         public void CancelReload()
@@ -293,8 +330,9 @@ namespace ForestExpedition.Player
                 if (IsReloading) CancelReload();
                 flashRemaining = cameraRecovery = 0;
                 recoil = recoilVelocity = aimBlend = 0;
+                sprintBlend = obstructionBlend = landingOffset = landingVelocity = 0;
+                positionInertia = positionInertiaVelocity = Vector3.zero;
                 sway = Vector2.zero;
-                previousViewRotation = view.transform.rotation;
                 if (flash != null) flash.enabled = false;
             }
         }
@@ -335,6 +373,7 @@ namespace ForestExpedition.Player
         private void OnDestroy()
         {
             if (explorer != null) explorer.PauseChanged -= OnPauseChanged;
+            if (explorer != null) explorer.Landed -= OnLanded;
             foreach (var casing in cases) if (casing != null) Destroy(casing.gameObject);
             if (brass != null) Destroy(brass);
             if (flightRoot != null) Destroy(flightRoot);

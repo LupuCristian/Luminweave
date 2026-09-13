@@ -19,6 +19,7 @@ namespace ForestExpedition.Editor
             Directory.CreateDirectory("Assets/Resources");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             PrepareSky();
+            ImpactAssetPreparation.Prepare();
             foreach (string filename in Directory.GetFiles(Textures))
             {
                 if (filename.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
@@ -46,9 +47,11 @@ namespace ForestExpedition.Editor
                     || filename.Contains("explorer_body") || filename.Contains("trail_rifle");
                 importer.materialImportMode = articulated ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
                 importer.importAnimation = false;
-                if (filename.Contains("deer") || filename.Contains("trout")) importer.optimizeGameObjects = false;
+                if (filename.Contains("deer") || filename.Contains("trout") || filename.Contains("explorer_body"))
+                    importer.optimizeGameObjects = false;
                 // Runtime static collision cooks these three shared meshes once; foliage needs no CPU copy.
-                importer.isReadable = filename.Contains("rock_") || filename.Contains("fallen_log");
+                importer.isReadable = filename.Contains("rock_") || filename.Contains("fallen_log")
+                    || filename.Contains("deer") || filename.Contains("trout") || filename.Contains("raven");
                 importer.SaveAndReimport();
             }
             ForestAssets library = LoadOrCreate<ForestAssets>("Assets/Resources/ForestAssets.asset");
@@ -205,9 +208,11 @@ namespace ForestExpedition.Editor
         private static void PrepareWildlife(ForestAssets library)
         {
             string[] names = { "TroutSkin", "TroutFin", "RavenFeather", "RavenBeak", "DeerFur", "DeerDark", "DeerPale",
-                "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood", "DeerCoat", "DeerFace", "RiverFish" };
+                "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood", "DeerCoat", "DeerFace", "RiverFish",
+                "ExplorerFabric", "ExplorerLeather" };
             string[] textures = { "trout_skin", "trout_fin", "raven_feather", "raven_beak", "deer_fur", "deer_dark", "deer_pale",
-                "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood", "deer_coat", "deer_face", "river_fish" };
+                "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood", "deer_coat", "deer_face", "river_fish",
+                "explorer_fabric", "explorer_leather" };
             library.WildlifeMaterials = new Material[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
@@ -240,6 +245,14 @@ namespace ForestExpedition.Editor
                     material.SetFloat("_DoubleSidedNormalMode", 1);
                     material.SetFloat("_CullMode", 0);
                     material.SetFloat("_CullModeForward", 0);
+                }
+                if (names[i] == "ExplorerFabric" || names[i] == "ExplorerLeather")
+                {
+                    material.SetColor("_BaseColor", names[i] == "ExplorerFabric"
+                        ? new Color(0.28f, 0.31f, 0.45f) : Color.white);
+                    material.SetFloat("_SmoothnessRemapMin", 0.02f);
+                    material.SetFloat("_SmoothnessRemapMax", names[i] == "ExplorerFabric" ? 0.35f : 0.62f);
+                    material.SetFloat("_NormalScale", names[i] == "ExplorerFabric" ? 0.5f : 0.75f);
                 }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);

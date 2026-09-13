@@ -108,6 +108,7 @@ namespace ForestExpedition
                 explorer.Flashlight.cullingMask = ~0;
                 lightData.volumetricDimmer = 0.15f;
                 explorer.Flashlight.enabled = Array.IndexOf(launchArgs, "--flashlight") >= 0;
+                ForestAtmosphere.CreateExplorerFill(cameraView);
                 Debug.Log("FOREST_FLASHLIGHT intensityCd=" + explorer.Flashlight.intensity
                     + " worldLayer=1 playerLayer=" + ExplorerBody.RenderingLayer + " frameLightLayers=true");
             }
@@ -123,7 +124,7 @@ namespace ForestExpedition
             ambience.Initialize(explorer.transform, world);
             var effects = gameObject.AddComponent<WorldImpactEffects>();
             effects.Initialize(assets.RippleMaterial, world);
-            explorer.Impact += effects.PlayImpact;
+            explorer.Impact += explorer.Rifle.BallisticEffects.PlayContact;
             world.Impact += effects.PlayImpact;
             explorer.Footstep += effects.PlayFootstep;
             world.OriginShifted += effects.ShiftOrigin;
@@ -131,6 +132,7 @@ namespace ForestExpedition
             looseObjects.Initialize(assets, world, explorer, effects);
             var wildlife = new GameObject("Local wildlife").AddComponent<WildlifePopulation>();
             wildlife.Initialize(assets, world, explorer);
+            gameObject.AddComponent<BloodEffects>().Initialize(world, explorer);
             explorer.NoiseEmitted += wildlife.Startle;
             world.NoiseEmitted += wildlife.Startle;
             gameObject.AddComponent<LeafLitter>().Initialize(world, explorer, assets.BirchLeafMaterial);
@@ -143,7 +145,11 @@ namespace ForestExpedition
             if (selectedView == "body") explorer.SetViewAngles(heading, 78);
             if (selectedView == "rifle") explorer.SelectWeapon(true);
             Debug.Log("FOREST_STARTED seed=" + worldSettings.Seed + " graphics=" + SystemInfo.graphicsDeviceName);
-            if (BallisticSmokeTest.IsRequested)
+            if (FirstPersonSmokeTest.IsRequested)
+                gameObject.AddComponent<FirstPersonSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (ImpactSmokeTest.IsRequested)
+                gameObject.AddComponent<ImpactSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (BallisticSmokeTest.IsRequested)
                 gameObject.AddComponent<BallisticSmokeTest>().Initialize(world, explorer, cameraView);
             else if (EcologySmokeTest.IsRequested)
                 gameObject.AddComponent<EcologySmokeTest>().Initialize(world, explorer, cameraView);

@@ -32,27 +32,52 @@ namespace ForestExpedition.World
             public float Born = -10;
         }
 
+        private sealed class Puff
+        {
+            public GameObject Node;
+            public MeshRenderer Renderer;
+            public Vector3 Position, Velocity;
+            public Color Color;
+            public float Born = -10, Size;
+        }
+
+        private sealed class Crown
+        {
+            public GameObject Node;
+            public Vector3 Position;
+            public float Born = -10;
+        }
+
         private readonly Mark[] marks = new Mark[48];
         private readonly Fragment[] fragments = new Fragment[112];
         private readonly Ring[] rings = new Ring[12];
         private readonly AudioSource[] voices = new AudioSource[12];
         private readonly AudioClip[] sounds = new AudioClip[5];
+        private readonly bool[] ownsSound = new bool[5];
+        private readonly Puff[] puffs = new Puff[16];
+        private readonly Crown[] crowns = new Crown[6];
+        private readonly MaterialPropertyBlock puffProperties = new MaterialPropertyBlock();
         private readonly Material[] fragmentMaterials = new Material[5];
         private readonly Material[] markMaterials = new Material[5];
         private readonly int[] surfaceCounts = new int[5];
         private readonly System.Random random = new System.Random(78291);
-        private Mesh fragmentMesh, markMesh;
-        private Material rippleMaterial;
-        private Texture2D markTexture;
-        private int markCursor, fragmentCursor, ringCursor, voiceCursor;
+        private Mesh fragmentMesh, markMesh, crownMesh;
+        private Material rippleMaterial, dustMaterial, crownMaterial;
+        private Texture2D markTexture, dustTexture;
+        private Camera view;
+        private int markCursor, fragmentCursor, ringCursor, voiceCursor, puffCursor, crownCursor;
         private bool initialized;
         public int TotalImpacts { get; private set; }
         public int ActiveMarks { get; private set; }
         public int ActiveFragments { get; private set; }
+        public int ActiveDust { get; private set; }
+        public int ActiveWaterCrowns { get; private set; }
         public int ImpactsFor(BallisticSurface surface) => surfaceCounts[(int)surface];
 
         public void Initialize()
         {
+            if (initialized) throw new System.InvalidOperationException("Impact effects already initialized.");
+            view = Camera.main;
             fragmentMesh = CreateFragment();
             markMesh = CreateMarkQuad();
             markTexture = CreateMarkTexture();
@@ -70,7 +95,38 @@ namespace ForestExpedition.World
                 markMaterials[i].SetFloat("_AlphaCutoff", 0.22f);
                 markMaterials[i].SetFloat("_Smoothness", 0.1f);
                 HDMaterial.ValidateMaterial(markMaterials[i]);
-                sounds[i] = CreateImpactSound(surface);
+                string recording = surface == BallisticSurface.Wood ? "wood03" : surface == BallisticSurface.Stone ? "stone01"
+                    : surface == BallisticSurface.Soil || surface == BallisticSurface.Flesh ? "mud02" : null;
+                sounds[i] = recording != null ? Resources.Load<AudioClip>("ForestFoley/" + recording) : null;
+                ownsSound[i] = sounds[i] == null;
+                if (ownsSound[i]) sounds[i] = CreateImpactSound(surface);
+                else sounds[i].LoadAudioData();
+            }
+            var transparent = Resources.Load<Material>("ForestEffects/BloodCloud");
+            if (transparent == null) throw new System.InvalidOperationException("Missing impact material variants; run ImpactAssetPreparation.Prepare.");
+            dustMaterial = new Material(transparent) { name = "Material-specific contact dust" };
+            dustTexture = BloodEffects.CreateDiffusionMask();
+            dustMaterial.SetTexture("_BaseColorMap", dustTexture);
+            dustMaterial.SetFloat("_Smoothness", 0);
+            for (int i = 0; i < puffs.Length; i++)
+            {
+                var node = new GameObject("Contact dust " + i); node.transform.SetParent(transform, false);
+                node.AddComponent<MeshFilter>().sharedMesh = markMesh;
+                var renderer = node.AddComponent<MeshRenderer>(); renderer.sharedMaterial = dustMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off; node.SetActive(false);
+                puffs[i] = new Puff { Node = node, Renderer = renderer };
+            }
+            crownMaterial = new Material(transparent) { name = "Short water impact sheet" };
+            crownMaterial.SetColor("_BaseColor", new Color(0.48f, 0.68f, 0.64f, 0.42f));
+            crownMaterial.SetFloat("_Smoothness", 0.92f);
+            crownMesh = CreateWaterCrown();
+            for (int i = 0; i < crowns.Length; i++)
+            {
+                var node = new GameObject("Water impact crown " + i); node.transform.SetParent(transform, false);
+                node.AddComponent<MeshFilter>().sharedMesh = crownMesh;
+                var renderer = node.AddComponent<MeshRenderer>(); renderer.sharedMaterial = crownMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off; node.SetActive(false);
+                crowns[i] = new Crown { Node = node };
             }
             for (var i = 0; i < marks.Length; i++)
             {
@@ -133,6 +189,17 @@ namespace ForestExpedition.World
             initialized = true;
         }
 
+        public void PlayContact(Vector3 point, Vector3 normal)
+        {
+            normal = normal.sqrMagnitude > 0.01f ? normal.normalized : Vector3.up;
+            bool water = Mathf.Abs(point.y - WorldSampler.WaterLevel) < 0.08f;
+            bool physical = Physics.Raycast(point + normal * 0.15f, -normal, out RaycastHit contact,
+                0.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            BallisticSurface surface = water && !physical ? BallisticSurface.Water
+                : physical ? BallisticProjectileSystem.Classify(contact.collider) : BallisticSurface.Soil;
+            Play(new BallisticHit(0, point, normal, -normal, 0, 8, 12, physical ? contact.collider : null, surface));
+        }
+
         public void Play(BallisticHit hit)
         {
             if (!initialized) return;
@@ -145,8 +212,12 @@ namespace ForestExpedition.World
             voice.clip = sounds[(int)hit.Surface];
             voice.volume = hit.Surface == BallisticSurface.Flesh ? 0.35f : 0.55f;
             voice.Play();
+            // Actual wildlife damage and corpse contacts are owned by BloodEffects.
+            if (hit.Surface == BallisticSurface.Flesh) return;
             if (hit.Surface == BallisticSurface.Water)
             {
+                var crown = crowns[crownCursor++ % crowns.Length];
+                crown.Position = hit.Point + Vector3.up * 0.02f; crown.Born = Time.time;
                 for (var i = 0; i < 3; i++)
                 {
                     var ring = rings[ringCursor++ % rings.Length];
@@ -169,18 +240,33 @@ namespace ForestExpedition.World
                 mark.Node.localScale = new Vector3(mark.Size, mark.Size * (hit.Surface == BallisticSurface.Wood ? 1.7f : 1), 1);
                 mark.Node.gameObject.SetActive(true);
             }
-            var count = hit.Surface == BallisticSurface.Water ? 17 : hit.Surface == BallisticSurface.Flesh ? 4 : 11;
+            if (hit.Surface != BallisticSurface.Water)
+            {
+                int dustCount = hit.Surface == BallisticSurface.Wood ? 2 : 3;
+                for (int i = 0; i < dustCount; i++)
+                {
+                    Puff puff = puffs[puffCursor++ % puffs.Length];
+                    puff.Position = hit.Point + hit.Normal * (0.04f + i * 0.025f);
+                    puff.Velocity = hit.Normal * (0.35f + Next() * 0.6f) + Vector3.up * 0.2f;
+                    puff.Size = 0.08f + Next() * 0.1f; puff.Born = Time.time;
+                    puff.Color = hit.Surface == BallisticSurface.Stone ? new Color(0.32f, 0.33f, 0.31f, 0.24f)
+                        : hit.Surface == BallisticSurface.Wood ? new Color(0.24f, 0.14f, 0.055f, 0.22f)
+                        : new Color(0.12f, 0.075f, 0.035f, 0.3f);
+                    puff.Node.SetActive(true);
+                }
+            }
+            var count = hit.Surface == BallisticSurface.Water ? 28 : hit.Surface == BallisticSurface.Wood ? 15 : 12;
             for (var i = 0; i < count; i++)
             {
                 var fragment = fragments[fragmentCursor++ % fragments.Length];
                 fragment.Active = true;
                 fragment.Bounced = false;
                 fragment.Position = hit.Point + hit.Normal * 0.035f;
-                fragment.Velocity = hit.Normal * (1.1f + Next() * 2.7f)
+                fragment.Velocity = hit.Normal * (1.1f + Next() * (hit.Surface == BallisticSurface.Water ? 4.7f : 2.7f))
                     + new Vector3(Next() - 0.5f, Next() * 0.75f, Next() - 0.5f) * 2;
                 fragment.Rotation = Quaternion.Euler(Next() * 360, Next() * 360, Next() * 360);
                 fragment.Spin = new Vector3(Next() - 0.5f, Next(), Next() - 0.5f) * 480;
-                var size = hit.Surface == BallisticSurface.Water ? 0.012f : 0.008f + Next() * 0.016f;
+                var size = hit.Surface == BallisticSurface.Water ? 0.012f : 0.009f + Next() * 0.020f;
                 fragment.Scale = new Vector3(size, size * (hit.Surface == BallisticSurface.Wood ? 2.8f : 1), size);
                 fragment.Expires = Time.time + (hit.Surface == BallisticSurface.Stone ? 1.1f : 0.72f) + Next() * 0.3f;
                 fragment.Renderer.sharedMaterial = fragmentMaterials[(int)hit.Surface];
@@ -234,6 +320,30 @@ namespace ForestExpedition.World
                 ring.Line.transform.localScale = Vector3.one * (0.035f + age * 0.63f);
                 ring.Line.widthMultiplier = 0.018f * (1 - age / 1.7f);
             }
+            ActiveDust = ActiveWaterCrowns = 0;
+            foreach (Puff puff in puffs)
+            {
+                if (!puff.Node.activeSelf) continue;
+                float age = Time.time - puff.Born;
+                if (age > 1.05f) { puff.Node.SetActive(false); continue; }
+                puff.Position += (puff.Velocity + Rendering.ForestWeather.WindVelocity * 0.08f) * seconds;
+                puff.Velocity *= Mathf.Exp(-seconds * 2);
+                puff.Node.transform.SetPositionAndRotation(puff.Position, view.transform.rotation);
+                puff.Node.transform.localScale = Vector3.one * (puff.Size + age * 0.42f);
+                Color color = puff.Color; color.a *= Mathf.Pow(1 - age / 1.05f, 1.4f);
+                puffProperties.SetColor("_BaseColor", color); puff.Renderer.SetPropertyBlock(puffProperties);
+                ActiveDust++;
+            }
+            foreach (Crown crown in crowns)
+            {
+                float age = Time.time - crown.Born;
+                crown.Node.SetActive(age >= 0 && age < 0.42f);
+                if (!crown.Node.activeSelf) continue;
+                crown.Node.transform.position = crown.Position;
+                float radius = 0.035f + age * 0.56f;
+                crown.Node.transform.localScale = new Vector3(radius, Mathf.Sin(age / 0.42f * Mathf.PI) * 0.28f, radius);
+                ActiveWaterCrowns++;
+            }
         }
 
         public void ShiftOrigin(Vector3 shift)
@@ -241,6 +351,8 @@ namespace ForestExpedition.World
             foreach (var fragment in fragments) if (fragment != null && fragment.Active) fragment.Position -= shift;
             foreach (var ring in rings) if (ring != null) ring.Position -= shift;
             foreach (var voice in voices) if (voice != null) voice.transform.position -= shift;
+            foreach (Puff puff in puffs) if (puff != null) puff.Position -= shift;
+            foreach (Crown crown in crowns) if (crown != null) crown.Position -= shift;
             // Mark positions are local to the struck surface and follow its own origin shift.
         }
 
@@ -271,6 +383,24 @@ namespace ForestExpedition.World
             mesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0), new Vector3(0.5f, -0.5f, 0), new Vector3(0.5f, 0.5f, 0), new Vector3(-0.5f, 0.5f, 0) };
             mesh.uv = new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
             mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
+        }
+
+        private static Mesh CreateWaterCrown()
+        {
+            const int sides = 24;
+            var vertices = new Vector3[sides * 2]; var triangles = new int[sides * 6];
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = i * Mathf.PI * 2 / sides;
+                Vector3 radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                vertices[i * 2] = radial * 0.8f;
+                vertices[i * 2 + 1] = radial * 1.12f + Vector3.up * (i % 2 == 0 ? 1 : 0.35f);
+                int next = (i + 1) % sides * 2;
+                triangles[i * 6] = i * 2; triangles[i * 6 + 1] = i * 2 + 1; triangles[i * 6 + 2] = next;
+                triangles[i * 6 + 3] = next; triangles[i * 6 + 4] = i * 2 + 1; triangles[i * 6 + 5] = next + 1;
+            }
+            var mesh = new Mesh { name = "Short jagged water crown", vertices = vertices, triangles = triangles };
             mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
         }
 
@@ -320,7 +450,11 @@ namespace ForestExpedition.World
         {
             foreach (var material in fragmentMaterials) if (material != null) Destroy(material);
             foreach (var material in markMaterials) if (material != null) Destroy(material);
-            foreach (var sound in sounds) if (sound != null) Destroy(sound);
+            for (int i = 0; i < sounds.Length; i++) if (ownsSound[i] && sounds[i] != null) Destroy(sounds[i]);
+            if (dustMaterial != null) Destroy(dustMaterial);
+            if (crownMaterial != null) Destroy(crownMaterial);
+            if (dustTexture != null) Destroy(dustTexture);
+            if (crownMesh != null) Destroy(crownMesh);
             if (rippleMaterial != null) Destroy(rippleMaterial);
             if (markTexture != null) Destroy(markTexture);
             if (markMesh != null) Destroy(markMesh);

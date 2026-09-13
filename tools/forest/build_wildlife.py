@@ -756,7 +756,8 @@ def main():
     make_material("ExplorerBoots","explorer_boots",(.055,.037,.024),"leather",.56)
     make_material("ExplorerGloves","explorer_gloves",(.039,.043,.039),"leather",.66)
     make_material("Eye","wildlife_eye",(.005,.004,.003),"eye",.13)
-    raven();explorer()
+    raven()
+    if "--procedural-explorer" in sys.argv: explorer()
     if "--procedural-trout" in sys.argv: trout()
     if "--procedural-deer" in sys.argv: deer()
     # The production rifle has its own licensed-source import pipeline. Preserve it.

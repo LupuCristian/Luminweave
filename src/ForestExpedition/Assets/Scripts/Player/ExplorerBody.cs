@@ -14,9 +14,19 @@ namespace ForestExpedition.Player
             public Transform Node;
             public Vector3 Position;
             public Quaternion Rotation;
+            public Quaternion LocalRotation;
+            public Vector3 Right, Up, Forward;
+        }
+
+        private sealed class Digit
+        {
+            public Segment Root, Middle, Tip;
+            public bool Right, Thumb, Index;
+            public float Stagger;
         }
 
         private readonly Dictionary<string, Segment> segments = new Dictionary<string, Segment>();
+        private readonly List<Digit> digits = new List<Digit>(10);
         private static readonly string[] TorsoParts = { "Torso", "Head" };
         private FirstPersonExplorer explorer;
         private Camera view;
@@ -24,12 +34,15 @@ namespace ForestExpedition.Player
         private RifleWeapon rifle;
         private Transform visual;
         private Vector3 rightPalmOffset = new Vector3(0, -0.065f, 0.035f);
+        private Vector3 leftPalmOffset = new Vector3(0, -0.065f, 0.035f);
         private float gait;
         private float crouch;
         private float swimming;
         private Vector3 previousPosition;
         private Vector3 localVelocity;
         private Quaternion torsoPose = Quaternion.identity;
+        private float rightClosure, leftClosure, landingOffset, landingVelocity;
+        private bool articulatedFingers;
         private static readonly Vector3 PelvisPivot = new Vector3(0, 0.96f, 0);
 
         public void Initialize(FirstPersonExplorer player, Camera camera, Transform model, WalkingStick heldStick, RifleWeapon heldRifle)
@@ -49,11 +62,28 @@ namespace ForestExpedition.Player
                 {
                     Node = node,
                     Position = transform.InverseTransformPoint(node.position),
-                    Rotation = Quaternion.Inverse(transform.rotation) * node.rotation
+                    Rotation = Quaternion.Inverse(transform.rotation) * node.rotation,
+                    LocalRotation = node.localRotation,
+                    Right = node.InverseTransformDirection(transform.right),
+                    Up = node.InverseTransformDirection(transform.up),
+                    Forward = node.InverseTransformDirection(transform.forward)
                 };
             }
+            NormalizeArmSides();
             if (segments.TryGetValue("Grip_R", out var grip) && segments.TryGetValue("Hand_R", out var hand))
-                rightPalmOffset = hand.Node.InverseTransformPoint(grip.Node.position);
+                rightPalmOffset = Quaternion.Inverse(hand.Node.rotation) * (grip.Node.position - hand.Node.position);
+            if (segments.TryGetValue("Grip_L", out grip) && segments.TryGetValue("Hand_L", out hand))
+                leftPalmOffset = Quaternion.Inverse(hand.Node.rotation) * (grip.Node.position - hand.Node.position);
+            articulatedFingers = segments.ContainsKey("Index_R_01");
+            foreach (string side in new[] { "L", "R" })
+                foreach (string finger in new[] { "Index", "Middle", "Ring", "Pinky", "Thumb" })
+                    if (segments.TryGetValue(finger + "_" + side + "_01", out var first)
+                        && segments.TryGetValue(finger + "_" + side + "_02", out var second)
+                        && segments.TryGetValue(finger + "_" + side + "_03", out var third))
+                        digits.Add(new Digit { Root = first, Middle = second, Tip = third, Right = side == "R",
+                            Thumb = finger == "Thumb", Index = finger == "Index",
+                            Stagger = finger == "Pinky" ? 1.10f : finger == "Ring" ? 1.04f : 1 });
+            explorer.Landed += OnLanded;
             foreach (var collider in visual.GetComponentsInChildren<Collider>()) collider.enabled = false;
             foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
             {
@@ -62,6 +92,27 @@ namespace ForestExpedition.Player
                 renderer.renderingLayerMask = RenderingLayer;
                 renderer.shadowCastingMode = renderer.name.Contains("Head") ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
                 renderer.receiveShadows = true;
+                if (renderer is SkinnedMeshRenderer skin)
+                {
+                    skin.updateWhenOffscreen = true;
+                    skin.localBounds = new Bounds(new Vector3(0, 1, 0), new Vector3(2.5f, 2.5f, 2.5f));
+                }
+            }
+        }
+
+        private void NormalizeArmSides()
+        {
+            if (!segments.TryGetValue("UpperArm_R", out var right) || right.Position.x >= 0) return;
+            var names = new List<string>(segments.Keys);
+            foreach (string name in names)
+            {
+                if (!(name.StartsWith("UpperArm") || name.StartsWith("Forearm") || name.StartsWith("Hand")
+                    || name.StartsWith("Grip") || name.StartsWith("Palm") || name.StartsWith("Index")
+                    || name.StartsWith("Middle") || name.StartsWith("Ring") || name.StartsWith("Pinky") || name.StartsWith("Thumb"))) continue;
+                if (!name.Contains("_L")) continue;
+                string opposite = name.Replace("_L", "_R");
+                if (!segments.TryGetValue(opposite, out var counterpart)) continue;
+                var left = segments[name]; segments[name] = counterpart; segments[opposite] = left;
             }
         }
 
@@ -75,11 +126,13 @@ namespace ForestExpedition.Player
             localVelocity = Vector3.Lerp(localVelocity, transform.InverseTransformDirection(displacement / dt), 1 - Mathf.Exp(-dt * 9));
             if (!explorer.IsPaused)
             {
-                gait += explorer.IsSwimming ? dt * 3 : new Vector2(displacement.x, displacement.z).magnitude * Mathf.PI / 0.8f;
+                gait = explorer.IsSwimming ? gait + dt * 3 : explorer.GaitPhase;
                 crouch = Mathf.MoveTowards(crouch, explorer.IsCrouching ? 1 : 0, dt * 5);
                 swimming = Mathf.MoveTowards(swimming, explorer.IsSwimming ? 1 : 0, dt * 3);
+                landingOffset = Mathf.SmoothDamp(landingOffset, 0, ref landingVelocity, 0.19f, 2, dt);
             }
-            var pelvisOffset = new Vector3(0, -crouch * 0.5f + swimming * 0.35f, -crouch * 0.07f - swimming * 0.42f);
+            var pelvisOffset = new Vector3(0, -crouch * 0.5f + swimming * 0.35f + landingOffset,
+                -crouch * 0.07f - swimming * 0.42f);
             var torsoLean = Quaternion.Euler(crouch * 12 + swimming * 62 + (explorer.RifleSelected ? 4 : 0),
                 0, Mathf.Clamp(-localVelocity.x, -4, 4));
             torsoPose = torsoLean;
@@ -87,6 +140,7 @@ namespace ForestExpedition.Player
             PoseLeg("L", -1, gait, pelvisOffset);
             PoseLeg("R", 1, gait + Mathf.PI, pelvisOffset);
             PoseHands(pelvisOffset);
+            if (articulatedFingers) PoseFingers(dt);
         }
 
         private void PoseTorso(Vector3 offset, Quaternion lean)
@@ -172,7 +226,7 @@ namespace ForestExpedition.Player
             if (explorer.RifleSelected) shoulder += transform.forward * 0.105f;
             if (explorer.RifleSelected && sign < 0) shoulder += transform.forward * 0.1f + transform.right * 0.05f;
             var finalRotation = handRotation * hand.Rotation;
-            var wrist = palm - finalRotation * rightPalmOffset;
+            var wrist = palm - finalRotation * (sign > 0 ? rightPalmOffset : leftPalmOffset);
             var upperLength = Vector3.Distance(upper.Position, forearm.Position);
             var lowerLength = Vector3.Distance(forearm.Position, hand.Position);
             var elbowHint = (transform.right * sign * 0.65f - transform.forward * 0.2f - Vector3.up).normalized;
@@ -180,6 +234,47 @@ namespace ForestExpedition.Player
             PoseSegment(upper, shoulder, elbow, forearm.Position - upper.Position);
             PoseSegment(forearm, elbow, wrist, hand.Position - forearm.Position);
             hand.Node.SetPositionAndRotation(wrist, finalRotation);
+        }
+
+        private void PoseFingers(float dt)
+        {
+            float rightTarget = swimming > 0.5f ? 0.16f : explorer.Carrying != null ? 0.65f : 0.94f;
+            float leftTarget = explorer.RifleSelected ? rifle.IsReloading ? 0.77f : 0.93f
+                : explorer.Carrying != null ? 0.65f : swimming > 0.5f ? 0.15f : 0.23f;
+            float response = explorer.IsPaused ? 1 : 1 - Mathf.Exp(-dt * 18);
+            rightClosure = Mathf.Lerp(rightClosure, rightTarget, response);
+            leftClosure = Mathf.Lerp(leftClosure, leftTarget, response);
+            foreach (Digit digit in digits)
+            {
+                float closure = digit.Right ? rightClosure : leftClosure;
+                if (digit.Thumb)
+                {
+                    float sign = digit.Right ? 1 : -1;
+                    PoseDigit(digit.Root, new Vector3(-10 * closure, sign * 48 * closure, sign * 8 * closure));
+                    PoseDigit(digit.Middle, new Vector3(-34 * closure, 0, 0));
+                    PoseDigit(digit.Tip, new Vector3(-28 * closure, 0, 0));
+                    continue;
+                }
+                float bend = closure;
+                if (digit.Right && digit.Index && explorer.RifleSelected)
+                    bend = Mathf.Lerp(0.42f, 0.76f, rifle.TriggerPull);
+                PoseDigit(digit.Root, new Vector3(-64 * bend * digit.Stagger, 0, 0));
+                PoseDigit(digit.Middle, new Vector3(-82 * bend, 0, 0));
+                PoseDigit(digit.Tip, new Vector3(-52 * bend, 0, 0));
+            }
+        }
+
+        private static void PoseDigit(Segment segment, Vector3 angles)
+        {
+            segment.Node.localRotation = segment.LocalRotation * Quaternion.AngleAxis(angles.y, segment.Up)
+                * Quaternion.AngleAxis(angles.x, segment.Right) * Quaternion.AngleAxis(angles.z, segment.Forward);
+        }
+
+        private void OnLanded(float speed) => landingVelocity -= Mathf.Clamp((speed - 2) * 0.08f, 0, 0.8f);
+
+        private void OnDestroy()
+        {
+            if (explorer != null) explorer.Landed -= OnLanded;
         }
 
         private void PoseSegment(Segment segment, Vector3 start, Vector3 end, Vector3 bindDirection)
