@@ -25,6 +25,13 @@ if ($runningEditor) {
     throw 'A Unity editor is already using ForestExpedition. Finish that operation before starting another build.'
 }
 
+$nativeExecutable = Join-Path $repositoryRoot 'artifacts\forest\build\ForestExpedition.exe'
+$runningGame = Get-CimInstance Win32_Process -Filter "Name = 'ForestExpedition.exe'" |
+    Where-Object { $_.ExecutablePath -eq $nativeExecutable }
+if ($runningGame) {
+    throw 'Forest Expedition is still running from this build directory. Close the game before replacing its build.'
+}
+
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $method = 'ForestExpedition.Editor.ForestBuild.' + $Action
 $unityArguments = '-batchmode -nographics -quit -projectPath "' + $projectRoot +
