@@ -1,0 +1,782 @@
+{
+  "units": "metres",
+  "axisUp": "+Y",
+  "axisForward": "+Z",
+  "source": "Original deterministic Blender mesh and surface-map authoring in tools/forest/build_wildlife.py",
+  "models": {
+    "trout": {
+      "file": "trout.fbx",
+      "triangles": 5896,
+      "dimensionsMetresXYZ": [
+        0.1649,
+        0.1768,
+        0.4415
+      ],
+      "parts": {
+        "TroutBody": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "TroutSkin",
+            "TroutFin",
+            "Eye"
+          ]
+        },
+        "TroutTail": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.155
+          ],
+          "materials": [
+            "TroutFin"
+          ]
+        },
+        "TroutPectoral_L": {
+          "pivot": [
+            -0.029,
+            -0.014,
+            0.102
+          ],
+          "materials": [
+            "TroutFin"
+          ]
+        },
+        "TroutPectoral_R": {
+          "pivot": [
+            0.029,
+            -0.014,
+            0.102
+          ],
+          "materials": [
+            "TroutFin"
+          ]
+        }
+      },
+      "markers": {},
+      "sha256": "98e4e5ba7d05aee23a0a0a562f2b0d0f161ef5f83c4b1e4e5e80e2faf007f599",
+      "outwardNormalAudit": {
+        "TroutBody": [
+          0.2874,
+          0.2874,
+          0.3981,
+          0.1693,
+          0.1921,
+          0.2331
+        ]
+      },
+      "roundtripVerified": true
+    },
+    "raven": {
+      "file": "raven.fbx",
+      "triangles": 23706,
+      "dimensionsMetresXYZ": [
+        1.1199,
+        0.2189,
+        0.6132
+      ],
+      "parts": {
+        "RavenBody": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "RavenFeather"
+          ]
+        },
+        "RavenHead": {
+          "pivot": [
+            0.0,
+            0.021,
+            0.112
+          ],
+          "materials": [
+            "RavenFeather",
+            "RavenBeak",
+            "Eye"
+          ]
+        },
+        "RavenWing_L": {
+          "pivot": [
+            -0.055,
+            0.025,
+            0.035
+          ],
+          "materials": [
+            "RavenFeather"
+          ]
+        },
+        "RavenWing_R": {
+          "pivot": [
+            0.055,
+            0.025,
+            0.035
+          ],
+          "materials": [
+            "RavenFeather"
+          ]
+        },
+        "RavenTail": {
+          "pivot": [
+            0.0,
+            -0.003,
+            -0.139
+          ],
+          "materials": [
+            "RavenFeather"
+          ]
+        },
+        "RavenFeet": {
+          "pivot": [
+            0.0,
+            -0.04,
+            -0.08
+          ],
+          "materials": [
+            "RavenBeak"
+          ]
+        }
+      },
+      "markers": {},
+      "sha256": "04c9af0206defdd6d8a5b08214f5bf241af9909fd194f90dfc863bec6b4a29ba",
+      "outwardNormalAudit": {
+        "RavenBody": [
+          -0.0728,
+          0.1271,
+          0.9159,
+          0.0381,
+          0.0759,
+          0.7431
+        ]
+      },
+      "roundtripVerified": true
+    },
+    "deer": {
+      "file": "deer.fbx",
+      "triangles": 37140,
+      "dimensionsMetresXYZ": [
+        0.4592,
+        1.7501,
+        1.4262
+      ],
+      "parts": {
+        "DeerBody": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerPale"
+          ]
+        },
+        "DeerHead": {
+          "pivot": [
+            0.0,
+            1.12,
+            0.39
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerDark",
+            "DeerPale",
+            "Eye"
+          ]
+        },
+        "DeerLegFront_L": {
+          "pivot": [
+            -0.136,
+            1.045,
+            0.32
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerDark"
+          ]
+        },
+        "DeerLegFront_R": {
+          "pivot": [
+            0.136,
+            1.045,
+            0.32
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerDark"
+          ]
+        },
+        "DeerLegBack_L": {
+          "pivot": [
+            -0.136,
+            1.045,
+            -0.33
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerDark"
+          ]
+        },
+        "DeerLegBack_R": {
+          "pivot": [
+            0.136,
+            1.045,
+            -0.33
+          ],
+          "materials": [
+            "DeerFur",
+            "DeerDark"
+          ]
+        },
+        "DeerTail": {
+          "pivot": [
+            0.0,
+            1.12,
+            -0.428
+          ],
+          "materials": [
+            "DeerFur"
+          ]
+        }
+      },
+      "markers": {},
+      "sha256": "ef41dec94b485383949b8e416f6abf97002a1c016382e1e160c499e401c27281",
+      "outwardNormalAudit": {
+        "DeerBody": [
+          0.9378,
+          0.9388,
+          0.8596,
+          0.8357,
+          0.4636,
+          0.6818
+        ]
+      },
+      "roundtripVerified": true
+    },
+    "explorer_body": {
+      "file": "explorer_body.fbx",
+      "triangles": 34318,
+      "dimensionsMetresXYZ": [
+        0.71,
+        1.727,
+        0.3575
+      ],
+      "parts": {
+        "Torso": {
+          "pivot": [
+            0.0,
+            0.96,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerJacket",
+            "ExplorerBoots",
+            "ExplorerGloves"
+          ]
+        },
+        "Thigh_L": {
+          "pivot": [
+            -0.14,
+            0.94,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerTrousers",
+            "ExplorerJacket"
+          ]
+        },
+        "Shin_L": {
+          "pivot": [
+            -0.14,
+            0.5,
+            0.023
+          ],
+          "materials": [
+            "ExplorerTrousers"
+          ]
+        },
+        "Boot_L": {
+          "pivot": [
+            -0.14,
+            0.1,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerBoots",
+            "ExplorerGloves",
+            "ExplorerJacket"
+          ]
+        },
+        "UpperArm_L": {
+          "pivot": [
+            -0.25,
+            1.43,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerJacket"
+          ]
+        },
+        "Forearm_L": {
+          "pivot": [
+            -0.28,
+            1.12,
+            0.01
+          ],
+          "materials": [
+            "ExplorerJacket",
+            "ExplorerBoots"
+          ]
+        },
+        "Hand_L": {
+          "pivot": [
+            -0.28,
+            0.86,
+            0.023
+          ],
+          "materials": [
+            "ExplorerGloves"
+          ]
+        },
+        "Thigh_R": {
+          "pivot": [
+            0.14,
+            0.94,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerTrousers",
+            "ExplorerJacket"
+          ]
+        },
+        "Shin_R": {
+          "pivot": [
+            0.14,
+            0.5,
+            0.023
+          ],
+          "materials": [
+            "ExplorerTrousers"
+          ]
+        },
+        "Boot_R": {
+          "pivot": [
+            0.14,
+            0.1,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerBoots",
+            "ExplorerGloves",
+            "ExplorerJacket"
+          ]
+        },
+        "UpperArm_R": {
+          "pivot": [
+            0.25,
+            1.43,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerJacket"
+          ]
+        },
+        "Forearm_R": {
+          "pivot": [
+            0.28,
+            1.12,
+            0.01
+          ],
+          "materials": [
+            "ExplorerJacket",
+            "ExplorerBoots"
+          ]
+        },
+        "Hand_R": {
+          "pivot": [
+            0.28,
+            0.86,
+            0.023
+          ],
+          "materials": [
+            "ExplorerGloves"
+          ]
+        },
+        "Head": {
+          "pivot": [
+            0.0,
+            1.485,
+            -0.0
+          ],
+          "materials": [
+            "ExplorerJacket",
+            "ExplorerGloves"
+          ]
+        }
+      },
+      "markers": {
+        "Grip_R": [
+          0.28,
+          0.795,
+          0.058
+        ]
+      },
+      "sha256": "cd6cd5bb020f50c452efeaa3f6d4ac4e5e60068d99dd8a441d28d258d3515fbb",
+      "outwardNormalAudit": {
+        "Shin_L": [
+          0.8129,
+          0.8129,
+          0.1003,
+          0.0195,
+          0.5251,
+          0.9307
+        ],
+        "Thigh_L": [
+          0.3439,
+          0.8562,
+          0.1232,
+          0.8322,
+          0.8905,
+          0.9081
+        ],
+        "Torso": [
+          0.3642,
+          0.3642,
+          0.0702,
+          0.4248,
+          0.9561,
+          0.0482
+        ]
+      },
+      "roundtripVerified": true
+    },
+    "trail_rifle": {
+      "file": "trail_rifle.fbx",
+      "triangles": 13214,
+      "dimensionsMetresXYZ": [
+        0.0983,
+        0.379,
+        0.9761
+      ],
+      "parts": {
+        "RifleMetal": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "RifleMetal",
+            "Eye"
+          ]
+        },
+        "RifleWood": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "RifleWood"
+          ]
+        },
+        "RifleDetails": {
+          "pivot": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "materials": [
+            "RifleMetal",
+            "Eye"
+          ]
+        },
+        "RifleMagazine": {
+          "pivot": [
+            0.0,
+            -0.035,
+            0.02
+          ],
+          "materials": [
+            "RifleMetal"
+          ]
+        }
+      },
+      "markers": {
+        "RifleGrip": [
+          0.0,
+          -0.106,
+          -0.139
+        ],
+        "RifleSupport": [
+          0.0,
+          -0.035,
+          0.205
+        ],
+        "RifleMuzzle": [
+          0.0,
+          0.017,
+          0.559
+        ],
+        "Grip_R": [
+          0.0,
+          -0.106,
+          -0.139
+        ],
+        "Grip_L": [
+          0.0,
+          -0.035,
+          0.205
+        ]
+      },
+      "sha256": "2d5124b8ac6d99f2a4c5e59fc79fea636557817b378dd74d9c2b386b2b36bdf3",
+      "outwardNormalAudit": {},
+      "roundtripVerified": true
+    }
+  },
+  "materials": {
+    "TroutSkin": {
+      "prefix": "trout_skin",
+      "maps": [
+        {
+          "file": "trout_skin_albedo.png",
+          "sha256": "92ac96f1341bd76ea1764d2f5a1a2c053f59d9b90ae8a56e9f1cebddb5fe9276"
+        },
+        {
+          "file": "trout_skin_normal.png",
+          "sha256": "1afad65cfda91a44c01372d37ed55c7173968d9ed1cb1a64987d03f835a6f53e"
+        },
+        {
+          "file": "trout_skin_roughness.png",
+          "sha256": "968bc32acff26652e1c794755f1f0874c9a73e57e6f6c446eb55c4f7564b662f"
+        }
+      ]
+    },
+    "TroutFin": {
+      "prefix": "trout_fin",
+      "maps": [
+        {
+          "file": "trout_fin_albedo.png",
+          "sha256": "39ed08f9a5e1d7d957d2dc25fad866e0d75376ae429db521e7f180bf240e42a5"
+        },
+        {
+          "file": "trout_fin_normal.png",
+          "sha256": "e8bfc7636cf9286416274747338c690890aacd089529155fd2afde68d25c7776"
+        },
+        {
+          "file": "trout_fin_roughness.png",
+          "sha256": "aa26b2e900e97d1bc2e53a1e8969ab7f0eb29c20b952787f6f3b9f0b310300ba"
+        }
+      ]
+    },
+    "RavenFeather": {
+      "prefix": "raven_feather",
+      "maps": [
+        {
+          "file": "raven_feather_albedo.png",
+          "sha256": "695fd3d90756f7cadc07f479c01045775263f3502aa5dc8d4ada93d1e55c28ba"
+        },
+        {
+          "file": "raven_feather_normal.png",
+          "sha256": "929ca06cf41cd54f168ffb7746230221e10abdafb5d5f2339c1115cb407646d5"
+        },
+        {
+          "file": "raven_feather_roughness.png",
+          "sha256": "c1ca13de022b2ac54cf9c6775a5787233d226939997874938782c2177817162b"
+        }
+      ]
+    },
+    "RavenBeak": {
+      "prefix": "raven_beak",
+      "maps": [
+        {
+          "file": "raven_beak_albedo.png",
+          "sha256": "20c92610b16ba31ec8b44ad481f4e04b36492a8e11767f96fc22e68352ad1b85"
+        },
+        {
+          "file": "raven_beak_normal.png",
+          "sha256": "9f37fb8d3ecdfc98338ac959444cfc9423156c314efd1b4a6b39998441fd0239"
+        },
+        {
+          "file": "raven_beak_roughness.png",
+          "sha256": "b15083c7d66bf780d2d5482a901317329176f5d9374d69cf40ead289514458dd"
+        }
+      ]
+    },
+    "DeerFur": {
+      "prefix": "deer_fur",
+      "maps": [
+        {
+          "file": "deer_fur_albedo.png",
+          "sha256": "0b38d21ef8b260bbf771a4a9a0dffea95e36894095254a2cc0d2c4a130f3083d"
+        },
+        {
+          "file": "deer_fur_normal.png",
+          "sha256": "b3cb968871d5f2f05c365558db490c869db55474e74c5dcea2aeb8d58b1beebb"
+        },
+        {
+          "file": "deer_fur_roughness.png",
+          "sha256": "bce5458406414926ddad66c3b4cb4a772842c6755dc8fffcb5855162ab507e13"
+        }
+      ]
+    },
+    "DeerPale": {
+      "prefix": "deer_pale",
+      "maps": [
+        {
+          "file": "deer_pale_albedo.png",
+          "sha256": "d87395f515767c46c03402a54bbc70cc81ddbffdd751ce2837f83a1dc9dcb585"
+        },
+        {
+          "file": "deer_pale_normal.png",
+          "sha256": "7d28efbaf39efb5b371664a589eae0b7e36772943363bbc1ff5d127c7a348444"
+        },
+        {
+          "file": "deer_pale_roughness.png",
+          "sha256": "73aa4e3cb082bd82eb14394c113f7df8b32d20e9d03155ec19c8da67c542d2b1"
+        }
+      ]
+    },
+    "DeerDark": {
+      "prefix": "deer_dark",
+      "maps": [
+        {
+          "file": "deer_dark_albedo.png",
+          "sha256": "12535a202f76d87ab60a03af62eef1a2b68fdabb38d555f286a98c47d44f2854"
+        },
+        {
+          "file": "deer_dark_normal.png",
+          "sha256": "fb16037db96d3817577ea7065055af62861aefc8ad4e5935722eabd9615c19b0"
+        },
+        {
+          "file": "deer_dark_roughness.png",
+          "sha256": "2036d79c934399fe5998b7b80d8c1a41b766ee30ef3369f1aebd24754b2eb193"
+        }
+      ]
+    },
+    "ExplorerJacket": {
+      "prefix": "explorer_jacket",
+      "maps": [
+        {
+          "file": "explorer_jacket_albedo.png",
+          "sha256": "61929f3a09572439947dd198cd92ccbdb6d4a04c2ede9eaa0bd8151bdef2a0b6"
+        },
+        {
+          "file": "explorer_jacket_normal.png",
+          "sha256": "7c4cc9d86d76db3dd62237190b9480ca24c422dcf92f81cb4fa539a85761416b"
+        },
+        {
+          "file": "explorer_jacket_roughness.png",
+          "sha256": "4f77dc9b82c293d239569da7f44edc1e5c3d4a446eea534978ff79445c2448df"
+        }
+      ]
+    },
+    "ExplorerTrousers": {
+      "prefix": "explorer_trousers",
+      "maps": [
+        {
+          "file": "explorer_trousers_albedo.png",
+          "sha256": "aaf1d96e323dea25b7948878e36ff96f5dd7b8780fb730a43420581b5b493643"
+        },
+        {
+          "file": "explorer_trousers_normal.png",
+          "sha256": "8b53ca25d813af5b67d30c7292259bc62e0ab1f4e77b4f8247a9a2073537fc61"
+        },
+        {
+          "file": "explorer_trousers_roughness.png",
+          "sha256": "86892939ce3edc4cc895b9a2abdcfad017a7d85e5e9c8348230bdd081c24892e"
+        }
+      ]
+    },
+    "ExplorerBoots": {
+      "prefix": "explorer_boots",
+      "maps": [
+        {
+          "file": "explorer_boots_albedo.png",
+          "sha256": "5a41e912b81c85644a033f4f9dcc89fdddcdfaac443b5db67c8403bdb6a639de"
+        },
+        {
+          "file": "explorer_boots_normal.png",
+          "sha256": "f0202f6d076b833f0df6c4e4c69f9564b862c4e5ea66c7a2b5bb1c3e36817f58"
+        },
+        {
+          "file": "explorer_boots_roughness.png",
+          "sha256": "62318173a24dca3566a068724c212b70f56bef67bb3e7182ff6ce987f78cc63d"
+        }
+      ]
+    },
+    "ExplorerGloves": {
+      "prefix": "explorer_gloves",
+      "maps": [
+        {
+          "file": "explorer_gloves_albedo.png",
+          "sha256": "95760fcdad025faa15f53e0bd21801469e5c38ef33e3535a353276227eaef98b"
+        },
+        {
+          "file": "explorer_gloves_normal.png",
+          "sha256": "3d93e7efb240024b907d0ca913fcb6971f00e1493e53d106581518adff2fedaa"
+        },
+        {
+          "file": "explorer_gloves_roughness.png",
+          "sha256": "6eaa9f7fecdf0f47f1a51ea584d9c95ce2c71efccf551be0131ae8077738dbf6"
+        }
+      ]
+    },
+    "Eye": {
+      "prefix": "wildlife_eye",
+      "maps": [
+        {
+          "file": "wildlife_eye_albedo.png",
+          "sha256": "0fd5db147ce9c67c666a127d8443469c5c963d602887c14534e0f6c482b47778"
+        },
+        {
+          "file": "wildlife_eye_normal.png",
+          "sha256": "1aadab497e5cb3e8b3ab8d0723b41d5da275ebc224672d33f226def760b54ac4"
+        },
+        {
+          "file": "wildlife_eye_roughness.png",
+          "sha256": "7f8e981c9c13d40a415ba6af0e860a41ef58f01b95d39980621a003759cfb67f"
+        }
+      ]
+    },
+    "RifleMetal": {
+      "prefix": "rifle_metal",
+      "maps": [
+        {
+          "file": "rifle_metal_albedo.png",
+          "sha256": "4f18d67c47b511060ffc73525a7c929badb1873b9e7b2bfd6d36cec3ba434ff4"
+        },
+        {
+          "file": "rifle_metal_normal.png",
+          "sha256": "9a710fec914de992facb0862711f9afe6e988ba8dd87c717f481047e754d4c11"
+        },
+        {
+          "file": "rifle_metal_roughness.png",
+          "sha256": "3c5fba710829488b492f099ea5d5d251331def69e83b9805378187aa868d4264"
+        }
+      ]
+    },
+    "RifleWood": {
+      "prefix": "rifle_wood",
+      "maps": [
+        {
+          "file": "rifle_wood_albedo.png",
+          "sha256": "e0ac41ff28e18109e8ff043e2ae0bd874a78b3d20ee5eb473d1037307898f066"
+        },
+        {
+          "file": "rifle_wood_normal.png",
+          "sha256": "543582c530e0d25fe106a7d8c903f7091e34834702edd4b65c08ded06b16ef60"
+        },
+        {
+          "file": "rifle_wood_roughness.png",
+          "sha256": "29ea8493daf17cf6e0858a2a3a534638f2ee0a9916fb63b397b1cdf2ff3df98e"
+        }
+      ]
+    }
+  }
+}
