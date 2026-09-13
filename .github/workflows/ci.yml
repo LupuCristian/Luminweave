@@ -14,6 +14,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  forest-world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Install .NET from global.json
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Verify deterministic forest generation
+        run: dotnet test tests/ForestExpedition.Tests/ForestExpedition.Tests.csproj --configuration Release --property:RestoreLockedMode=true
+
   test-and-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15

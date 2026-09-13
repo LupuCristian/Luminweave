@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cb557d1b93151845b5ebfa62396fe28, type: 3}
+  m_Name: ForestAssets
+  m_EditorClassIdentifier: Assembly-CSharp::ForestExpedition.World.ForestAssets
+  PineA: {fileID: 919132149155446097, guid: f4150057116c33647ac6b5333be5a537, type: 3}
+  PineB: {fileID: 919132149155446097, guid: 065ab06b77a02b547a47cc1e2aa8e869, type: 3}
+  PineALod: {fileID: 919132149155446097, guid: 3059b8776679d6c4b9130f2d09405368, type: 3}
+  PineBLod: {fileID: 919132149155446097, guid: 363ba5d936ae3044d8a8bfa368335a30, type: 3}
+  Birch: {fileID: 919132149155446097, guid: 8bcde07bf76a90642910f3bae038d13c, type: 3}
+  BirchLod: {fileID: 919132149155446097, guid: 734f29b762769de4b91f72b2d60d7682, type: 3}
+  RockA: {fileID: 919132149155446097, guid: bc67428c66ab16a41b1de70f4fbb327e, type: 3}
+  RockB: {fileID: 919132149155446097, guid: 8c9530582a43c694cac5d28e41aad17f, type: 3}
+  Fern: {fileID: 919132149155446097, guid: 7b68109094a32e94bbb96fc546e26cc0, type: 3}
+  Grass: {fileID: 919132149155446097, guid: 7d272449d350c5b41a25894eceb1be54, type: 3}
+  Stick: {fileID: 919132149155446097, guid: 6d79e56cf51b1294097711b33cb58d32, type: 3}
+  FallenLog: {fileID: 919132149155446097, guid: 61aed45437ceb5649a997c664a48ed0b, type: 3}
+  BarkMaterial: {fileID: 2100000, guid: 80a4a78302b2ba4478ea093827d77068, type: 2}
+  NeedleMaterial: {fileID: 2100000, guid: b53bb78ae754f124db9a1d3daaf52003, type: 2}
+  BirchBarkMaterial: {fileID: 2100000, guid: 5a81ff2bf6c9fa74e80e1a3620d6c984, type: 2}
+  BirchLeafMaterial: {fileID: 2100000, guid: aa57970c19dbfbb4eb4a865f9313c651, type: 2}
+  RockMaterial: {fileID: 2100000, guid: 9fd05361b52411b4fbaa7d4ef4b5afa7, type: 2}
+  FernMaterial: {fileID: 2100000, guid: 8fe8fd1bb78790e4f9a7a29525ee2a95, type: 2}
+  GrassMaterial: {fileID: 2100000, guid: 3e0cd4c442199e14a9302c94f32c6d3c, type: 2}
+  TerrainMaterial: {fileID: 2100000, guid: 5072befb65176604899eae7468f457a9, type: 2}
+  RippleMaterial: {fileID: 2100000, guid: 94accd8050b1c6943bd95b0a133c33cc, type: 2}
+  ForestFloor: {fileID: 8574412962073106934, guid: 2c5d99ea115f87b41a67b6a7d2ec1275, type: 2}
+  Moss: {fileID: 8574412962073106934, guid: 96238ea88cae93d41952ebe1d403f0cd, type: 2}
+  Stone: {fileID: 8574412962073106934, guid: 33067ecc4bb540a45b7f5c5b22386f31, type: 2}

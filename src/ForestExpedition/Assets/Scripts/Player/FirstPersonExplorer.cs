@@ -1,0 +1,320 @@
+using System;
+using UnityEngine;
+
+namespace ForestExpedition.Player
+{
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class FirstPersonExplorer : MonoBehaviour
+    {
+        private const float StandingHeight = 1.8f;
+        private const float CrouchingHeight = 1.12f;
+        private const float Gravity = -24f;
+        private const float InteractionDistance = 3f;
+        private const float JumpGracePeriod = 0.12f;
+
+        [SerializeField, Range(0.02f, 0.5f)] private float mouseSensitivity = 0.105f;
+        [SerializeField, Min(0.5f)] private float walkingSpeed = 3.05f;
+        [SerializeField, Min(0.5f)] private float sprintingSpeed = 5.3f;
+
+        private readonly Collider[] overheadHits = new Collider[12];
+        private CharacterController motor;
+        private Camera view;
+        private WalkingStick stick;
+        private ExplorerFootsteps footsteps;
+        private Light flashlight;
+        private Vector3 planarVelocity;
+        private float verticalVelocity;
+        private float yaw;
+        private float pitch;
+        private float lastGroundedTime = float.NegativeInfinity;
+        private float lastJumpTime = float.NegativeInfinity;
+        private float gaitPhase;
+        private float baseFieldOfView;
+        private float cameraHeight = StandingHeight - 0.16f;
+        private bool initialized;
+        private bool isGrounded;
+        private bool isSprinting;
+        private bool isInWater;
+        private bool skipLookFrame;
+
+        public event Action<Vector3, Vector3> Impact;
+        public event Action<bool> PauseChanged;
+        public Func<Vector3, bool> IsWaterAtPosition { get; set; }
+        public float WaterSurfaceLevel { get; set; }
+        public bool IsPaused { get; private set; } = true;
+        public bool HasStarted { get; private set; }
+        public bool IsCrouching { get; private set; }
+        public bool IsGrounded => isGrounded;
+        public bool IsInspecting { get; private set; }
+        public bool IsInWater => isInWater;
+        public bool IsSwimming { get; private set; }
+        public float WorldSpeed { get; private set; }
+        public string InteractionPrompt { get; private set; } = string.Empty;
+        public Light Flashlight => flashlight;
+
+        public void Initialize(Camera camera, Transform stickVisual = null)
+        {
+            if (initialized) throw new InvalidOperationException("The explorer has already been initialized.");
+            if (camera == null) throw new ArgumentNullException(nameof(camera));
+
+            motor = GetComponent<CharacterController>();
+            motor.height = StandingHeight;
+            motor.radius = 0.28f;
+            motor.center = Vector3.up * (StandingHeight * 0.5f);
+            motor.skinWidth = 0.035f;
+            motor.stepOffset = 0.3f;
+            motor.slopeLimit = 48;
+            motor.minMoveDistance = 0;
+            gameObject.layer = 2;
+
+            view = camera;
+            view.transform.SetParent(transform, false);
+            view.transform.localPosition = Vector3.up * cameraHeight;
+            view.nearClipPlane = 0.055f;
+            baseFieldOfView = view.fieldOfView;
+            pitch = Mathf.DeltaAngle(0, view.transform.localEulerAngles.x);
+            yaw = transform.eulerAngles.y;
+            if (view.GetComponent<AudioListener>() == null) view.gameObject.AddComponent<AudioListener>();
+
+            var stickAnchor = new GameObject("Walking stick anchor");
+            stickAnchor.transform.SetParent(view.transform, false);
+            stick = stickAnchor.AddComponent<WalkingStick>();
+            stick.Initialize(stickVisual);
+
+            var footfallObject = new GameObject("Footfalls");
+            footfallObject.transform.SetParent(transform, false);
+            footfallObject.transform.localPosition = Vector3.up * 0.12f;
+            footsteps = footfallObject.AddComponent<ExplorerFootsteps>();
+
+            var torchObject = new GameObject("Explorer flashlight");
+            torchObject.transform.SetParent(view.transform, false);
+            torchObject.transform.localPosition = new Vector3(0.16f, -0.12f, 0.12f);
+            flashlight = torchObject.AddComponent<Light>();
+            flashlight.type = LightType.Spot;
+            flashlight.color = new Color(1f, 0.91f, 0.77f);
+            flashlight.range = 30;
+            flashlight.spotAngle = 48;
+            flashlight.innerSpotAngle = 27;
+            flashlight.intensity = 1200;
+            flashlight.shadows = LightShadows.Soft;
+            flashlight.enabled = false;
+
+            initialized = true;
+            SetPaused(true);
+        }
+
+        private void Update()
+        {
+            if (!initialized) return;
+            if (ExplorerInput.Pause)
+            {
+                SetPaused(!IsPaused);
+                return;
+            }
+            if (IsPaused)
+            {
+                if (ExplorerInput.Confirm) SetPaused(false);
+                return;
+            }
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                SetPaused(true);
+                return;
+            }
+
+            var deltaTime = Mathf.Min(Time.deltaTime, 0.05f);
+            if (deltaTime <= 0) return;
+            var look = skipLookFrame ? Vector2.zero : ExplorerInput.Look;
+            skipLookFrame = false;
+            yaw += look.x * mouseSensitivity;
+            pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, -84, 84);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+
+            UpdateMovement(deltaTime);
+            UpdateCamera(deltaTime);
+            if (ExplorerInput.Flashlight) flashlight.enabled = !flashlight.enabled;
+            IsInspecting = ExplorerInput.Inspect;
+            if (ExplorerInput.Swing) SwingStick();
+            if (stick.Tick(deltaTime, IsInspecting, gaitPhase, Mathf.Clamp01(WorldSpeed / walkingSpeed), look)) Interact();
+            if (ExplorerInput.Interact) Interact();
+            UpdateInteractionPrompt();
+        }
+
+        private void UpdateMovement(float deltaTime)
+        {
+            isGrounded = motor.isGrounded;
+            if (isGrounded)
+            {
+                lastGroundedTime = Time.time;
+                if (verticalVelocity < 0) verticalVelocity = -2.5f;
+            }
+            if (ExplorerInput.Jump) lastJumpTime = Time.time;
+
+            isInWater = IsWaterAtPosition?.Invoke(transform.position) ?? false;
+            IsCrouching = ExplorerInput.Crouch || (IsCrouching && !CanStand());
+            // Preserve headroom and the waterline while the actual eye height changes.
+            // At standing eye height this remains exactly 0.9 m below the surface.
+            var floatingHeight = WaterSurfaceLevel - 0.9f + (StandingHeight - 0.16f - cameraHeight);
+            IsSwimming = isInWater && transform.position.y < floatingHeight + 0.15f
+                && (!isGrounded || transform.position.y < floatingHeight - 0.05f);
+            var targetHeight = IsCrouching ? CrouchingHeight : StandingHeight;
+            motor.height = Mathf.MoveTowards(motor.height, targetHeight, deltaTime * 5);
+            motor.center = Vector3.up * (motor.height * 0.5f);
+
+            var input = ExplorerInput.Movement;
+            isSprinting = ExplorerInput.Sprint && !IsCrouching && input.y > 0.1f;
+            var speed = IsCrouching ? 1.5f : isSprinting ? sprintingSpeed : walkingSpeed;
+            if (isInWater) speed *= 0.72f;
+            var desired = (transform.right * input.x + transform.forward * input.y) * speed;
+            planarVelocity = Vector3.MoveTowards(planarVelocity, desired, (isGrounded ? 22 : 7) * deltaTime);
+
+            // Follow descending ground instead of repeatedly leaving it at running speed.
+            if (isGrounded && verticalVelocity <= 0
+                && Physics.SphereCast(transform.position + Vector3.up * 0.38f, motor.radius * 0.8f,
+                    Vector3.down, out var ground, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && ground.normal.y > 0.55f)
+            {
+                var slopeVelocity = -(ground.normal.x * planarVelocity.x + ground.normal.z * planarVelocity.z) / ground.normal.y;
+                verticalVelocity = Mathf.Min(-2.5f, slopeVelocity - 2);
+            }
+
+            if (!IsSwimming && !IsCrouching && Time.time - lastJumpTime < JumpGracePeriod
+                && Time.time - lastGroundedTime < JumpGracePeriod)
+            {
+                verticalVelocity = Mathf.Sqrt(-2 * Gravity * (isInWater ? 0.65f : 1.05f));
+                lastJumpTime = float.NegativeInfinity;
+                lastGroundedTime = float.NegativeInfinity;
+            }
+
+            if (IsSwimming)
+            {
+                var buoyantVelocity = Mathf.Clamp((floatingHeight - transform.position.y) * 7, -1.2f, 2.8f);
+                verticalVelocity = Mathf.Lerp(Mathf.Clamp(verticalVelocity, -1.2f, 3), buoyantVelocity,
+                    1 - Mathf.Exp(-deltaTime * 8));
+                if (ExplorerInput.Jump)
+                {
+                    verticalVelocity = 2.6f;
+                    lastJumpTime = float.NegativeInfinity;
+                }
+            }
+            else verticalVelocity = Mathf.Max(verticalVelocity + Gravity * deltaTime, -38);
+            var previous = transform.position;
+            var collision = motor.Move((planarVelocity + Vector3.up * verticalVelocity) * deltaTime);
+            if ((collision & CollisionFlags.Above) != 0 && verticalVelocity > 0) verticalVelocity = 0;
+            isGrounded = (collision & CollisionFlags.Below) != 0;
+            var displacement = transform.position - previous;
+            displacement.y = 0;
+            var distance = displacement.magnitude;
+            WorldSpeed = distance / deltaTime;
+            if (isGrounded) gaitPhase += distance * Mathf.PI / 1.65f;
+            footsteps.Tick(distance, isGrounded, isSprinting, IsCrouching, isInWater);
+        }
+
+        private bool CanStand()
+        {
+            var radius = motor.radius * 0.96f;
+            var bottom = transform.position + Vector3.up * (radius + 0.065f);
+            var top = transform.position + Vector3.up * (StandingHeight - radius);
+            var count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, overheadHits,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+            {
+                var hit = overheadHits[i];
+                if (hit != motor && !hit.transform.IsChildOf(transform)) return false;
+            }
+            return count < overheadHits.Length;
+        }
+
+        private void UpdateCamera(float deltaTime)
+        {
+            cameraHeight = Mathf.Lerp(cameraHeight, (IsCrouching ? CrouchingHeight : StandingHeight) - 0.16f,
+                1 - Mathf.Exp(-deltaTime * 13));
+            var bob = isGrounded ? Mathf.Sin(gaitPhase * 2) * Mathf.Clamp01(WorldSpeed / walkingSpeed) * 0.012f : 0;
+            view.transform.localPosition = new Vector3(0, cameraHeight + bob, 0);
+            view.fieldOfView = Mathf.Lerp(view.fieldOfView, baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0),
+                1 - Mathf.Exp(-deltaTime * 5));
+        }
+
+        private bool TryGetInteraction(out RaycastHit hit, out bool waterHit)
+        {
+            var origin = view.transform.position;
+            var direction = view.transform.forward;
+            var physicalHit = Physics.Raycast(origin, direction, out hit,
+                InteractionDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            waterHit = false;
+            if (Mathf.Abs(direction.y) < 0.0001f || IsWaterAtPosition == null) return physicalHit;
+            var distance = (WaterSurfaceLevel - origin.y) / direction.y;
+            if (distance <= 0 || distance > InteractionDistance || (physicalHit && hit.distance <= distance)) return physicalHit;
+            var point = origin + direction * distance;
+            if (!IsWaterAtPosition(point)) return physicalHit;
+            hit = new RaycastHit { point = point, normal = Vector3.up, distance = distance };
+            waterHit = true;
+            return true;
+        }
+
+        private void UpdateInteractionPrompt()
+        {
+            InteractionPrompt = TryGetInteraction(out var hit, out var waterHit)
+                ? waterHit ? "Disturb the water" : hit.collider.GetComponentInParent<IInteractable>()?.InteractionPrompt ?? string.Empty
+                : string.Empty;
+        }
+
+        private void Interact()
+        {
+            if (!TryGetInteraction(out var hit, out var waterHit)) return;
+            if (!waterHit) hit.collider.GetComponentInParent<IInteractable>()?.Interact(hit.point, hit.normal);
+            Impact?.Invoke(hit.point, hit.normal);
+        }
+
+        /// <summary>Starts the same cooldown-limited stick swing used by the primary action.</summary>
+        public bool SwingStick()
+        {
+            return initialized && !IsPaused && stick.BeginSwing();
+        }
+
+        /// <summary>Pauses player input while leaving scene streaming and environmental animation alive.</summary>
+        public void SetPaused(bool paused)
+        {
+            IsPaused = paused;
+            if (!paused) HasStarted = true;
+            Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = paused;
+            skipLookFrame = true;
+            planarVelocity = Vector3.zero;
+            WorldSpeed = 0;
+            if (paused && footsteps != null) footsteps.Pause();
+            PauseChanged?.Invoke(paused);
+        }
+
+        public void Teleport(Vector3 position)
+        {
+            if (!initialized) throw new InvalidOperationException("Initialize the explorer before teleporting.");
+            motor.enabled = false;
+            transform.position = position;
+            motor.enabled = true;
+            planarVelocity = Vector3.zero;
+            verticalVelocity = 0;
+            lastGroundedTime = float.NegativeInfinity;
+            lastJumpTime = float.NegativeInfinity;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && initialized) SetPaused(true);
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && initialized) SetPaused(true);
+        }
+
+        private void OnDisable()
+        {
+            if (!initialized) return;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+}

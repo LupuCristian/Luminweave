@@ -7,3 +7,9 @@
 *.md text eol=lf
 *.sln text eol=crlf
 *.png binary
+# Unity writes a space after empty YAML values; preserve its serializer format.
+src/ForestExpedition/**/*.meta whitespace=-blank-at-eol
+src/ForestExpedition/**/*.mat whitespace=-blank-at-eol
+src/ForestExpedition/**/*.asset whitespace=-blank-at-eol
+src/ForestExpedition/**/*.unity whitespace=-blank-at-eol
+src/ForestExpedition/**/*.terrainlayer whitespace=-blank-at-eol
