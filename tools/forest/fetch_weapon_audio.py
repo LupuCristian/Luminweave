@@ -20,6 +20,7 @@ sys.path.insert(0, str(CACHE / "python"))
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, resample_poly, sosfilt
+from scipy.ndimage import maximum_filter1d
 
 OUTPUT = ROOT / "src/ForestExpedition/Assets/Resources/WeaponAudio"
 MANIFEST = ROOT / "src/ForestExpedition/Assets/Art/weapon-audio-manifest.json"
@@ -43,15 +44,19 @@ SOURCES = {
 }
 # Output name, source, start seconds, duration, peak amplitude, high/low-pass Hz.
 CLIPS = (
-    ("report01", "near", 0.604, 0.42, 0.72, 55, 16000),
-    ("report02", "near", 3.245, 0.42, 0.72, 55, 16000),
-    ("report03", "near", 6.015, 0.42, 0.72, 55, 16000),
-    ("reflection01", "distant", 0.43, 1.04, 0.35, 80, 2200),
-    ("reflection02", "distant", 4.51, 1.04, 0.35, 80, 2200),
+    ("report01", "near", 0.604, 0.28, 0.72, 45, 19000),
+    ("report02", "near", 3.250, 0.28, 0.72, 45, 19000),
+    ("report03", "near", 6.013, 0.28, 0.72, 45, 19000),
+    # Skip the secondary sharp arrival in the distant microphone recording.
+    # Keeping it made the old delayed layer sound like another gunshot.
+    ("reflection01", "distant", 0.64, 0.78, 0.28, 110, 3200),
+    ("reflection02", "distant", 4.70, 0.78, 0.28, 110, 3200),
     ("magazine_out", "magazine", 0.29, 0.27, 0.64, 110, 12000),
     ("magazine_in", "magazine", 1.50, 0.24, 0.68, 110, 12000),
     ("bolt_back", "bolt", 0.13, 0.31, 0.64, 110, 12000),
     ("bolt_forward", "bolt", 0.95, 0.37, 0.68, 110, 12000),
+    ("mechanism01", "bolt", 0.205, 0.11, 0.52, 1200, 10000),
+    ("mechanism02", "bolt", 0.985, 0.11, 0.52, 1200, 10000),
 )
 
 
@@ -100,8 +105,25 @@ def main() -> None:
         samples = sosfilt(butter(2, low_pass, btype="lowpass", fs=rate, output="sos"), samples)
         divisor = math.gcd(rate, RATE)
         samples = resample_poly(samples, RATE // divisor, rate // divisor)
-        fade_in = round(RATE * (0.025 if name.startswith("reflection") else 0.001))
-        fade_out = round(RATE * (0.25 if name.startswith("reflection") else 0.025))
+        body_layer = None
+        if name.startswith("report"):
+            # A low, short recorded second-microphone body supports the original dry crack.
+            # Both arrivals are aligned; the body contains no delayed second attack or synthesized tone.
+            body_start = .343 if name != "report02" else 4.405
+            body_raw, body_rate = source_audio["distant"]
+            body = body_raw[round(body_start * body_rate):round((body_start + .14) * body_rate)].mean(axis=1)
+            body = sosfilt(butter(2, 70, btype="highpass", fs=body_rate, output="sos"), body)
+            body = sosfilt(butter(2, 1700, btype="lowpass", fs=body_rate, output="sos"), body)
+            divisor = math.gcd(body_rate, RATE)
+            body = resample_poly(body, RATE // divisor, body_rate // divisor)
+            body *= .13 / max(float(np.max(np.abs(body))), .000001)
+            body[-round(RATE * .035):] *= np.linspace(1, 0, round(RATE * .035))
+            samples *= .67 / max(float(np.max(np.abs(samples))), .000001)
+            samples[:len(body)] += body
+            body_layer = {"source_sha256": source_hashes["distant"], "start_seconds": body_start,
+                "duration_seconds": .14, "peak_before_mix": .13, "band_hz": [70, 1700]}
+        fade_in = round(RATE * (0.07 if name.startswith("reflection") else 0.001))
+        fade_out = round(RATE * (0.28 if name.startswith("reflection") else 0.025))
         samples[:fade_in] *= np.linspace(0, 1, fade_in)
         samples[-fade_out:] *= np.linspace(1, 0, fade_out)
         samples *= peak / max(float(np.max(np.abs(samples))), 0.000001)
@@ -122,26 +144,42 @@ def main() -> None:
                         "start_seconds": start, "duration_seconds": len(samples) / RATE,
                         "sample_rate": RATE, "channels": 1, "peak_dbfs": round(20 * np.log10(peak), 2),
                         "processing": f"Mono excerpt; {high_pass} Hz high-pass; {low_pass} Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-                        "source_format": "Published HQ MP3 derivative" if "url" in source else "Prepared 96 kHz PCM WAV"})
+                        "source_format": "Published HQ MP3 derivative" if "url" in source else "Prepared 96 kHz PCM WAV",
+                        "recorded_body_layer": body_layer})
 
-    # Absolute-sum check over repeated nominal-pitch shots, matching runtime gains/interval.
-    # This includes a loud handling cue during the tail and is stronger than testing a single clip.
-    budget = np.zeros(RATE * 5)
-    for index in range(20):
-        start = round(index * 0.14 * RATE)
-        report = np.abs(prepared[f"report{index % 3 + 1:02}"]) * 0.66
-        tail = np.abs(prepared[f"reflection{index % 2 + 1:02}"]) * 0.22
-        budget[start:start + len(report)] += report
-        tail_start = start + round(0.075 * RATE)
-        budget[tail_start:tail_start + len(tail)] += tail
-    upper_bound = float(np.max(budget)) + 0.68 * 0.34
+    def family_envelope(prefix, gain, pitch_delta):
+        clips = [clip for name, clip in prepared.items() if name.startswith(prefix)]
+        count = max(len(clip) for clip in clips)
+        displacement = math.ceil(count * pitch_delta / (1 - pitch_delta)) + 1
+        envelope = np.zeros(count + displacement)
+        for clip in clips:
+            envelope[:len(clip)] = np.maximum(envelope[:len(clip)], np.abs(clip))
+        # Dilate across every sample displacement allowed by the runtime pitch range.
+        # The maximum over all variants is deliberately more pessimistic than a real take.
+        return maximum_filter1d(envelope, displacement * 2 + 1, mode="constant") * gain
+
+    report_envelope = family_envelope("report", .78, .008)
+    action_envelope = family_envelope("mechanism", .085, 0)
+    tail_envelope = family_envelope("reflection", .15, .015)
+    mix_checks = []
+    for interval in (.14, .22, .35):
+        budget = np.zeros(round((20 * interval + 2) * RATE))
+        for index in range(20):
+            start = round(index * interval * RATE)
+            for envelope, delay in ((report_envelope, 0), (action_envelope, .027), (tail_envelope, .19)):
+                offset = start + round(delay * RATE)
+                budget[offset:offset + len(envelope)] += envelope
+        # Include a maximum handling transient, and even allow a reflection after every rapid
+        # shot although the runtime coalesces those tails. Other game audio is outside this bound.
+        mix_checks.append({"shot_interval_seconds": interval, "absolute_sum_peak": float(np.max(budget)) + .68 * .28})
+    upper_bound = max(check["absolute_sum_peak"] for check in mix_checks)
     if upper_bound >= 0.95:
         raise ValueError(f"Weapon mix exceeds conservative headroom bound: {upper_bound:.3f}")
     report = {"verified_utc_date": "2026-09-13", "assets": entries,
-              "mix_nominal_pitch_absolute_sum_peak": round(upper_bound, 5),
-              "mix_note": "20 overlapping nominal-pitch shots at 0.14 s intervals plus a maximum handling transient; excludes other game audio"}
+              "mix_pitch_variant_absolute_sum_peak": round(upper_bound, 5), "mix_checks": mix_checks,
+              "mix_note": "20 shots at each interval, maximum envelopes across every variation and runtime pitch displacement, per-shot actions/reflections plus a maximum handling transient; excludes other game audio"}
     MANIFEST.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Verified {len(entries)} CC0 recorded weapon clips; nominal-pitch absolute-sum weapon mix peak < {upper_bound:.3f}.")
+    print(f"Verified {len(entries)} CC0 recorded weapon clips; pitch/variant absolute-sum weapon mix peak < {upper_bound:.3f}.")
 
 
 if __name__ == "__main__":

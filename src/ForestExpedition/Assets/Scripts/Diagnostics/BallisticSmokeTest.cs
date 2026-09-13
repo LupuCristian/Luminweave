@@ -199,7 +199,7 @@ namespace ForestExpedition.Diagnostics
             report.playedHandlingCues = sound.PlayedHandlingCues;
             report.shotVoicePeak = sound.ShotPeak; report.shotVoiceRms = sound.ShotRms;
             report.handlingVoicePeak = sound.HandlingPeak; report.handlingVoiceRms = sound.HandlingRms;
-            report.recordedWeaponAudio = reloading && sound.RecordedClipCount == 9 && sound.PlayedReports > 0
+            report.recordedWeaponAudio = reloading && sound.RecordedClipCount == RifleAudio.ExpectedRecordedClipCount && sound.PlayedReports > 0
                 && sound.PlayedHandlingCues >= 4 && sound.ShotPeak > 0.01f && sound.ShotPeak <= 1
                 && sound.ShotRms > 0.001f && sound.HandlingPeak > 0.01f && sound.HandlingPeak <= 1
                 && sound.HandlingRms > 0.001f;

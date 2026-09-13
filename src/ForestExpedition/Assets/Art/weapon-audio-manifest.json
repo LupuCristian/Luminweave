@@ -3,8 +3,8 @@
   "assets": [
     {
       "file": "report01.wav",
-      "bytes": 40364,
-      "sha256": "5e7a18fbd60f4ee59060bf8c9e7d492dbdfebefc2486ddc66c7377b66082d393",
+      "bytes": 26924,
+      "sha256": "2ce5f1607bc92976ef6f201228062327b018b6eac4652defb952370b22b1a778",
       "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -15,17 +15,27 @@
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
       "start_seconds": 0.604,
-      "duration_seconds": 0.42,
+      "duration_seconds": 0.28,
       "sample_rate": 48000,
       "channels": 1,
       "peak_dbfs": -2.85,
-      "processing": "Mono excerpt; 55 Hz high-pass; 16000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV"
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "recorded_body_layer": {
+        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
+        "start_seconds": 0.343,
+        "duration_seconds": 0.14,
+        "peak_before_mix": 0.13,
+        "band_hz": [
+          70,
+          1700
+        ]
+      }
     },
     {
       "file": "report02.wav",
-      "bytes": 40364,
-      "sha256": "3d186278b90b3386ac9ae548bf4a4423e1d9f6ae5359d0f8af1f91b464548c47",
+      "bytes": 26924,
+      "sha256": "45cb3524c7d79f972097d1f08bdb791b51f636d757c15c0f1d1fa7614a42b128",
       "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -35,18 +45,28 @@
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 3.245,
-      "duration_seconds": 0.42,
+      "start_seconds": 3.25,
+      "duration_seconds": 0.28,
       "sample_rate": 48000,
       "channels": 1,
       "peak_dbfs": -2.85,
-      "processing": "Mono excerpt; 55 Hz high-pass; 16000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV"
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "recorded_body_layer": {
+        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
+        "start_seconds": 4.405,
+        "duration_seconds": 0.14,
+        "peak_before_mix": 0.13,
+        "band_hz": [
+          70,
+          1700
+        ]
+      }
     },
     {
       "file": "report03.wav",
-      "bytes": 40364,
-      "sha256": "1ecbedc79fb58d6e800b9b2d0ff64feb78e888a39d66d52ab6c0c0663dcc8897",
+      "bytes": 26924,
+      "sha256": "9a1f967b583fb2717f0e5d970bdff51efcf13a4280790e07dad61e7c428a31b8",
       "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -56,18 +76,28 @@
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 6.015,
-      "duration_seconds": 0.42,
+      "start_seconds": 6.013,
+      "duration_seconds": 0.28,
       "sample_rate": 48000,
       "channels": 1,
       "peak_dbfs": -2.85,
-      "processing": "Mono excerpt; 55 Hz high-pass; 16000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV"
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "recorded_body_layer": {
+        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
+        "start_seconds": 0.343,
+        "duration_seconds": 0.14,
+        "peak_before_mix": 0.13,
+        "band_hz": [
+          70,
+          1700
+        ]
+      }
     },
     {
       "file": "reflection01.wav",
-      "bytes": 99884,
-      "sha256": "3ba941c729f47242d7420112786465485183c96205bddfc72bd226654dd16792",
+      "bytes": 74924,
+      "sha256": "94dea27ee0b48fc5251454b0fd9615577ff7cdc5c0447909885dc397f7729b14",
       "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -77,18 +107,19 @@
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 0.43,
-      "duration_seconds": 1.04,
+      "start_seconds": 0.64,
+      "duration_seconds": 0.78,
       "sample_rate": 48000,
       "channels": 1,
-      "peak_dbfs": -9.12,
-      "processing": "Mono excerpt; 80 Hz high-pass; 2200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV"
+      "peak_dbfs": -11.06,
+      "processing": "Mono excerpt; 110 Hz high-pass; 3200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "recorded_body_layer": null
     },
     {
       "file": "reflection02.wav",
-      "bytes": 99884,
-      "sha256": "d9bc9e2c48d7465860434eb100e26e5c06a907d043e524373235ee6044357801",
+      "bytes": 74924,
+      "sha256": "aedaaad1aa36b007221d304ce88ff7fa0bea3acab5c12383f643b6d79f081ced",
       "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -98,13 +129,14 @@
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 4.51,
-      "duration_seconds": 1.04,
+      "start_seconds": 4.7,
+      "duration_seconds": 0.78,
       "sample_rate": 48000,
       "channels": 1,
-      "peak_dbfs": -9.12,
-      "processing": "Mono excerpt; 80 Hz high-pass; 2200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV"
+      "peak_dbfs": -11.06,
+      "processing": "Mono excerpt; 110 Hz high-pass; 3200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "recorded_body_layer": null
     },
     {
       "file": "magazine_out.wav",
@@ -125,7 +157,8 @@
       "channels": 1,
       "peak_dbfs": -3.88,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative"
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
     },
     {
       "file": "magazine_in.wav",
@@ -146,7 +179,8 @@
       "channels": 1,
       "peak_dbfs": -3.35,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative"
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
     },
     {
       "file": "bolt_back.wav",
@@ -167,7 +201,8 @@
       "channels": 1,
       "peak_dbfs": -3.88,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative"
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
     },
     {
       "file": "bolt_forward.wav",
@@ -188,9 +223,68 @@
       "channels": 1,
       "peak_dbfs": -3.35,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative"
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
+    },
+    {
+      "file": "mechanism01.wav",
+      "bytes": 10608,
+      "sha256": "d6b1333384d7c8a3a29728c5fb9cea0a0ca086d2b4eea7bed7cd169703504a3f",
+      "source_sha256": "2c7c22f02ab43cdefcaf6fe3d4ca46045d14f1bc352b893566c0a9dce91e3473",
+      "source_url": "https://cdn.freesound.org/previews/241/241257_3310361-hq.mp3",
+      "archive_sha256": null,
+      "archive_member": null,
+      "author": "Danwardvs",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
+      "author_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
+      "start_seconds": 0.205,
+      "duration_seconds": 0.11004166666666666,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -5.68,
+      "processing": "Mono excerpt; 1200 Hz high-pass; 10000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
+    },
+    {
+      "file": "mechanism02.wav",
+      "bytes": 10608,
+      "sha256": "77a73bcd4ba43621221eb48ba2d1f51f8bbd99e90ed4fc1976199b508b2d58b4",
+      "source_sha256": "2c7c22f02ab43cdefcaf6fe3d4ca46045d14f1bc352b893566c0a9dce91e3473",
+      "source_url": "https://cdn.freesound.org/previews/241/241257_3310361-hq.mp3",
+      "archive_sha256": null,
+      "archive_member": null,
+      "author": "Danwardvs",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
+      "author_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
+      "start_seconds": 0.985,
+      "duration_seconds": 0.11004166666666666,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -5.68,
+      "processing": "Mono excerpt; 1200 Hz high-pass; 10000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Published HQ MP3 derivative",
+      "recorded_body_layer": null
     }
   ],
-  "mix_nominal_pitch_absolute_sum_peak": 0.75089,
-  "mix_note": "20 overlapping nominal-pitch shots at 0.14 s intervals plus a maximum handling transient; excludes other game audio"
+  "mix_pitch_variant_absolute_sum_peak": 0.85946,
+  "mix_checks": [
+    {
+      "shot_interval_seconds": 0.14,
+      "absolute_sum_peak": 0.8520929836681811
+    },
+    {
+      "shot_interval_seconds": 0.22,
+      "absolute_sum_peak": 0.8594639899154913
+    },
+    {
+      "shot_interval_seconds": 0.35,
+      "absolute_sum_peak": 0.7975120079891479
+    }
+  ],
+  "mix_note": "20 shots at each interval, maximum envelopes across every variation and runtime pitch displacement, per-shot actions/reflections plus a maximum handling transient; excludes other game audio"
 }

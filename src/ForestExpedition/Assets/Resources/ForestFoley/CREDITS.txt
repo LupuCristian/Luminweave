@@ -1,0 +1,34 @@
+Forest Expedition recorded player foley
+
+Water Footsteps by EminYILDIRIM
+https://freesound.org/people/EminYILDIRIM/sounds/608663/
+Licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Changes: five isolated contacts from the published HQ MP3 derivative; mono,
+filtering, resampling, trimming, boundary fades and level adjustment.
+
+Gravel Footsteps by Ali_6868; edits distributed by congusbongus
+https://freesound.org/people/Ali_6868/packs/21608/
+https://opengameart.org/content/footsteps-on-different-surfaces
+The original recordings are CC0; the edited distribution is used under
+Creative Commons Attribution 3.0 Unported:
+https://creativecommons.org/licenses/by/3.0/
+Further changes: eight contacts converted to mono, filtered, resampled,
+trimmed, faded and level adjusted.
+
+Additional recordings used under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+- Footsteps in Forest - 01.mp3 by Gutek
+  https://freesound.org/people/Gutek/sounds/201885/
+- Jogging in a forest.MP3 by SoundsForHim
+  https://freesound.org/people/SoundsForHim/sounds/395562/
+- Hiking Boot Footsteps on Stone by Fission9
+  https://freesound.org/people/Fission9/sounds/521590/
+- Different steps on wood, stone, leaves, gravel and mud by TinyWorlds,
+  edited from pdsounds.org recordings
+  https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+- Footsteps Leather, Cloth, Armor by Brandon Morris (HaelDB / Augmentality)
+  https://opengameart.org/content/footsteps-leather-cloth-armor
+
+Prepared source/output hashes and exact processing are recorded in
+Assets/Art/foley-manifest.json in the project source distribution.
