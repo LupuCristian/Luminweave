@@ -2,7 +2,7 @@
 
 ## Native forest prototype
 
-**Forest Expedition** is a separate Unity HDRP first-person forest in `src/ForestExpedition`: streamed terrain, a continuous river, textured trees and rocks, native lighting and fog, and a walking stick. Run `./tools/forest/play.ps1` to open its Windows build, or `./tools/forest/build.ps1` to rebuild it. See [the forest implementation and controls](docs/FOREST.md). The original Luminweave app is described below.
+**Forest Expedition** is a separate Unity HDRP first-person forest in `src/ForestExpedition`: streamed terrain, a continuous river, storm weather, wildlife, an articulated body, recorded footsteps and a rifle with swept projectiles and surface impacts. Run `./tools/forest/play.ps1` to open its Windows build, or `./tools/forest/build.ps1` to rebuild it. See [the forest implementation, controls and validation](docs/FOREST.md). The original Luminweave app is described below.
 
 ![Luminweave — a calm, constructive pattern game](docs/luminweave-banner.svg)
 
