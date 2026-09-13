@@ -37,8 +37,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ExplorerEyes
+    second: {fileID: 2100000, guid: c825038b4a59ec642ba5ca40649f7f0f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: ExplorerFabric
     second: {fileID: 2100000, guid: b5a4edcf2921f774a8a4901b552efc91, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ExplorerFootwear
+    second: {fileID: 2100000, guid: 9836497fed2409a4d9a0086088f571c4, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -57,6 +67,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ExplorerOutfit
+    second: {fileID: 2100000, guid: 4e954469b8a83b3459d8f6c430e5a8ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ExplorerSkin
+    second: {fileID: 2100000, guid: b7216a25791ab9a4485cd15628ba8c3f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: ExplorerTrousers
     second: {fileID: 2100000, guid: 77e3bddb977a9ca4e95db7da79c2077c, type: 2}
   - first:
@@ -64,6 +84,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Eye
     second: {fileID: 2100000, guid: 344fa7e77ee3b274fac2373cffadcfee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RabbitCoat
+    second: {fileID: 2100000, guid: 1b313a659602bfe47a454e2d9d6de068, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RabbitFur
+    second: {fileID: 2100000, guid: 715ff62bdea9bde4083a1101329933bb, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

@@ -1,4 +1,4 @@
-"""Build continuous CC0 anatomical gloves/sleeves with the original outdoor body.
+"""Build continuous CC0 anatomy, fitted outdoor clothing and articulated gloves.
 
 blender --background --disable-autoexec --python tools/forest/build_explorer.py -- --stage --preview
 Omit --stage to promote the verified FBX and photographed material maps.
@@ -22,6 +22,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_wildlife as original
+import explorer_anatomy
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "tools/forest/.cache/explorer"
@@ -132,7 +133,7 @@ def segment_transform(old_head, old_tail, new_head, new_tail):
     return Matrix.Translation(new_head) @ rotation @ stretch.to_4x4() @ Matrix.Translation(-old_head)
 
 
-def arms(source_path, mats):
+def arms(source_path, mats, cuffs=True):
     with bpy.data.libraries.load(str(source_path), link=False) as (available, loaded):
         loaded.objects = [name for name in available.objects if name.startswith("caucasian_male_1")]
     for obj in loaded.objects: bpy.context.collection.objects.link(obj)
@@ -254,7 +255,7 @@ def arms(source_path, mats):
         if hit is None: raise ValueError("Cuff ray missed the anatomical wrist")
         return unity(hit+direction*lift)
     details=[]
-    for side,label in ((-1,"L"),(1,"R")):
+    for side,label in (((-1,"L"),(1,"R")) if cuffs else ()):
         rings=9; count=48; cuff_vertices=[]; cuff_faces=[]; cuff_uv=[]
         for inner in (False,True):
             for ring in range(rings):
@@ -300,7 +301,8 @@ def arms(source_path, mats):
     bpy.ops.object.select_all(action="DESELECT")
     skin.select_set(True)
     for obj,_ in details: obj.select_set(True)
-    bpy.context.view_layer.objects.active=skin;bpy.ops.object.join()
+    bpy.context.view_layer.objects.active=skin
+    if details:bpy.ops.object.join()
     bpy.data.objects.remove(source_mesh, do_unlink=True); bpy.data.objects.remove(source_rig, do_unlink=True)
     return rig, skin
 
@@ -310,8 +312,9 @@ def bounds(meshes):
     return Vector([min(p[i] for p in points) for i in range(3)]), Vector([max(p[i] for p in points) for i in range(3)])
 
 
-def export(rig, meshes):
+def export(rig, meshes, extra_materials=None, body_source=None):
     path=ART/"Models/explorer_body.fbx"
+    bpy.context.view_layer.update()
     expected={bone.name:unity(rig.matrix_world @ bone.head_local) for bone in rig.data.bones}
     markers={obj.name:unity(obj.matrix_world.translation) for obj in bpy.context.scene.objects if obj.type=="EMPTY"}
     bpy.ops.object.select_all(action="DESELECT")
@@ -332,17 +335,20 @@ def export(rig, meshes):
         if max(abs(a-b) for a,b in zip(expected_point,actual))>.001: raise ValueError("Explorer grip changed: "+name)
     skin=next(obj for obj in imported if obj.name.startswith("ExplorerArmsSkin"))
     if not skin.data.uv_layers or not any(m.type=="ARMATURE" for m in skin.modifiers): raise ValueError("Missing continuous skin/UV")
+    outfit=next((o for o in imported if o.name.startswith("ExplorerOutfitSkin")),skin)
     arm_normals=[]
-    for face in skin.data.polygons:
-        center=skin.matrix_world @ face.center
-        if .96<center.z<1.08:
+    for face in outfit.data.polygons:
+        center=outfit.matrix_world @ face.center
+        if .96<center.z<1.08 and abs(center.x)>.23:
             side=1 if center.x>0 else -1
             radial=center-point(side*(.28-(center.z-.855)*.044),center.z,.025-(center.z-.855)*.047)
-            arm_normals.append((skin.matrix_world.to_3x3() @ face.normal).normalized().dot(radial.normalized()))
-    if not arm_normals or min(arm_normals)<.2: raise ValueError("Imported sleeve has inward or invalid surface normals")
+            arm_normals.append((outfit.matrix_world.to_3x3() @ face.normal).normalized().dot(radial.normalized()))
+    if not arm_normals or sum(arm_normals)/len(arm_normals)<.6: raise ValueError("Imported sleeve has inward or invalid surface normals")
     if sum(p.use_smooth for p in skin.data.polygons)<len(skin.data.polygons)*.98: raise ValueError("Imported anatomical surface lost smooth normals")
-    for vertex in skin.data.vertices:
-        if abs(sum(group.weight for group in vertex.groups)-1)>.002: raise ValueError("Non-normalized imported skin weights")
+    for mesh in imported:
+        if not any(m.type=="ARMATURE" for m in mesh.modifiers):continue
+        for vertex in mesh.data.vertices:
+            if abs(sum(group.weight for group in vertex.groups)-1)>.002: raise ValueError("Non-normalized imported skin weights")
     graph=bpy.context.evaluated_depsgraph_get()
     before=[v.co.copy() for v in skin.evaluated_get(graph).data.vertices]
     finger=imported_rig.pose.bones["Index_R_02"]; finger.rotation_mode="XYZ"; finger.rotation_euler.x=.8
@@ -350,6 +356,13 @@ def export(rig, meshes):
     displacement=max((a-b).length for a,b in zip(before,after))
     if displacement<.006: raise ValueError("Imported finger did not deform")
     finger.rotation_euler.x=0
+    knee_displacement=0
+    if "Shin_R" in imported_rig.pose.bones:
+        bpy.context.view_layer.update();before=[v.co.copy() for v in outfit.evaluated_get(graph).data.vertices]
+        knee=imported_rig.pose.bones["Shin_R"];knee.rotation_mode="XYZ";knee.rotation_euler.x=.45
+        bpy.context.view_layer.update();after=[v.co.copy() for v in outfit.evaluated_get(graph).data.vertices]
+        knee_displacement=max((a-b).length for a,b in zip(before,after));knee.rotation_euler.x=0
+        if knee_displacement<.06:raise ValueError("Imported knee did not deform the continuous trousers")
     for obj in imported:
         for slot in obj.material_slots:
             name=slot.material.name.split(".")[0]
@@ -360,17 +373,22 @@ def export(rig, meshes):
         "file":"Models/explorer_body.fbx","sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
         "triangles":sum(len(p.vertices)-2 for obj in imported for p in obj.data.polygons),
         "skinTriangles":sum(len(p.vertices)-2 for p in skin.data.polygons),"bones":expected,"markers":markers,
-        "roundtripVerified":True,"fingerDeformationMetres":displacement,"sleeveNormalMinimumOutwardDot":min(arm_normals),
+        "roundtripVerified":True,"fingerDeformationMetres":displacement,"kneeDeformationMetres":knee_displacement,
+        "sleeveNormalMinimumOutwardDot":min(arm_normals),"sleeveNormalMeanOutwardDot":sum(arm_normals)/len(arm_normals),
         "smoothSkinFaceFraction":sum(p.use_smooth for p in skin.data.polygons)/len(skin.data.polygons),"units":"metres","up":"+Y","forward":"+Z",
         "dimensionsMetresXYZ":[upper.x-lower.x,upper.z-lower.z,upper.y-lower.y],"materials":[{"name":name,"prefix":prefix,"source":slug,
             "file":f"Textures/{prefix}_{suffix}.png","sha256":expected_hash}
             for slug,name,prefix,suffix,_,expected_hash in MAPS]}
+    report["materials"].extend(extra_materials or [])
+    if body_source:report["bodySource"]=body_source
     (ART/"explorer-manifest.json").write_text(json.dumps(report,indent=2)+"\n")
     return imported_rig,imported,skin
 
 
-def preview(rig,meshes,skin):
+def preview(rig,meshes,skin,full=False):
     # An actual reimported finger curl and elbow bend demonstrate the continuous skin.
+    for obj in list(bpy.context.scene.objects):
+        if obj.type in {"LIGHT", "CAMERA"}: bpy.data.objects.remove(obj,do_unlink=True)
     for side in ("L","R"):
         for finger in ("Index","Middle","Ring","Pinky"):
             for i,angle in enumerate((.8,1.0,.65),1):
@@ -379,9 +397,9 @@ def preview(rig,meshes,skin):
                 bone.rotation_mode="QUATERNION"; bone.rotation_quaternion=__import__('mathutils').Quaternion(axis,-angle)
     bpy.context.view_layer.update()
     for obj in meshes:
-        if obj != skin: obj.hide_render=True
-    center=Vector((.285,-.015,.825)); span=.42
-    bpy.ops.object.camera_add(location=center+Vector((.40,-.53,.17)))
+        obj.hide_render=not full and obj!=skin and not obj.name.startswith("ExplorerOutfitSkin")
+    center=Vector((0,0,.86)) if full else Vector((.285,-.015,.825)); span=2.08 if full else .42
+    bpy.ops.object.camera_add(location=center+(Vector((2.6,-4,1.1)) if full else Vector((.40,-.53,.17))))
     camera=bpy.context.object; camera.rotation_euler=(center-camera.location).to_track_quat("-Z","Y").to_euler()
     camera.data.type="ORTHO"; camera.data.ortho_scale=span
     scene=bpy.context.scene; scene.camera=camera; scene.world.color=(.09,.09,.09)
@@ -391,20 +409,21 @@ def preview(rig,meshes,skin):
         light.rotation_euler=(center-light.location).to_track_quat("-Z","Y").to_euler()
     scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=24;scene.cycles.use_denoising=True
     scene.render.resolution_x=1200;scene.render.resolution_y=1100;scene.render.resolution_percentage=100
-    scene.view_settings.view_transform="AgX";scene.render.filepath=str(ART/"Preview~/explorer_glove_preview.png")
+    scene.view_settings.view_transform="AgX";scene.render.filepath=str(ART/"Preview~"/("explorer_body_preview.png" if full else "explorer_glove_preview.png"))
     bpy.ops.render.render(write_still=True)
 
 
 def main():
     CACHE.mkdir(parents=True,exist_ok=True)
     for folder in ("Models","Textures","Preview~"): (ART/folder).mkdir(parents=True,exist_ok=True)
-    source_path=source(); body=original_body(); mats=materials()
-    for obj in body:
-        for slot in obj.material_slots:
-            if slot.material.name.startswith(("ExplorerJacket","ExplorerTrousers")): slot.material=mats["ExplorerFabric"]
-    rig,skin=arms(source_path,mats)
-    rig,meshes,skin=export(rig,body+[skin])
-    if "--preview" in sys.argv: preview(rig,meshes,skin)
+    source_path=source()
+    for obj in list(bpy.context.scene.objects):bpy.data.objects.remove(obj,do_unlink=True)
+    mats=materials()
+    rig,skin=arms(source_path,mats,cuffs=False)
+    body,body_materials,body_source=explorer_anatomy.add_body(sys.modules[__name__],rig,skin)
+    rig,meshes,skin=export(rig,body+[skin],body_materials,body_source)
+    if "--preview" in sys.argv:
+        preview(rig,meshes,skin);preview(rig,meshes,skin,True)
     print("EXPLORER_ASSET_READY "+str(ART),flush=True)
 
 

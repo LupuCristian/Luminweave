@@ -27,6 +27,7 @@ MonoBehaviour:
   Trout: {fileID: 919132149155446097, guid: dd8d30a152477274d80836f25659289d, type: 3}
   Raven: {fileID: 919132149155446097, guid: aed42915ef3203b41b7dde7efc8fa987, type: 3}
   Deer: {fileID: 919132149155446097, guid: de89376f68666a247ac95377e35ae5e1, type: 3}
+  Rabbit: {fileID: 919132149155446097, guid: ebee3a0946c18284688b781710a744b7, type: 3}
   ExplorerBody: {fileID: 919132149155446097, guid: 9d26ac3b29e299e459555d464fb40046, type: 3}
   Rifle: {fileID: 919132149155446097, guid: d5068f2777ee4a34388fa3a0f553378b, type: 3}
   WildlifeMaterials:
@@ -49,6 +50,12 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 28356c47b29064f48b020590513c4a78, type: 2}
   - {fileID: 2100000, guid: b5a4edcf2921f774a8a4901b552efc91, type: 2}
   - {fileID: 2100000, guid: e809a6b89cbbc78439f67ea34d9b24e3, type: 2}
+  - {fileID: 2100000, guid: 4e954469b8a83b3459d8f6c430e5a8ca, type: 2}
+  - {fileID: 2100000, guid: 9836497fed2409a4d9a0086088f571c4, type: 2}
+  - {fileID: 2100000, guid: b7216a25791ab9a4485cd15628ba8c3f, type: 2}
+  - {fileID: 2100000, guid: c825038b4a59ec642ba5ca40649f7f0f, type: 2}
+  - {fileID: 2100000, guid: 1b313a659602bfe47a454e2d9d6de068, type: 2}
+  - {fileID: 2100000, guid: 715ff62bdea9bde4083a1101329933bb, type: 2}
   BarkMaterial: {fileID: 2100000, guid: 80a4a78302b2ba4478ea093827d77068, type: 2}
   NeedleMaterial: {fileID: 2100000, guid: b53bb78ae754f124db9a1d3daaf52003, type: 2}
   BirchBarkMaterial: {fileID: 2100000, guid: 5a81ff2bf6c9fa74e80e1a3620d6c984, type: 2}

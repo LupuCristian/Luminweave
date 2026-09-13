@@ -9,9 +9,16 @@ uses its separate `build_rifle.py` import pipeline and `rifle-manifest.json`.
 The production river fish has its own licensed source pipeline in
 `build_fish.py` and provenance in `FISH-SOURCES.md`. The existing scanned
 forest materials retain the attribution in `SOURCES.md` and the source manifest.
+The rabbit uses a separate CC0 continuous mesh and baked source animation
+pipeline in `build_rabbit.py`; see `RABBIT-SOURCES.md` and `rabbit-manifest.json`.
 
-The explorer combines the original clothed placeholder body with anatomical
-CC0 source arms, continuous sleeves and photographed glove materials through
+Ravens can approach actual unharvested deer remains, land and peck while calm,
+then depart after a threat or harvest. This uses existing raven anatomy rather
+than presenting a material recolour as another species. At most two birds
+choose the same remains; harvested or recycled animals stop being carrion.
+
+The explorer combines continuous CC0 anatomy, fitted clothing and footwear
+with articulated anatomical gloves and photographed materials through
 `build_explorer.py`; see `EXPLORER-SOURCES.md` and `explorer-manifest.json`.
 A repository search found no existing user character mesh to reuse. It is not
 a scan of the user.
@@ -75,7 +82,8 @@ dedicated source documents describe the import and animation contracts.
   match the two grip markers for the body animation contract.
 
 Material names and texture prefixes are authoritative in the JSON manifest.
-All maps are opaque. Use the normal and roughness maps as linear data; albedo is
+Original raven maps are opaque; the separate rabbit uses alpha-clipped fur
+cards as documented in `RABBIT-SOURCES.md`. Use normal and roughness maps as linear data; albedo is
 sRGB. The generator starts from linear reflectance colours and explicitly
 encodes only albedo into sRGB PNG bytes; writing linear values directly into an
 sRGB image would make the imported materials several times too dark.

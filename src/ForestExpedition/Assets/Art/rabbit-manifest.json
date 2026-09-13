@@ -1,0 +1,243 @@
+{
+  "source": {
+    "page": "https://opengameart.org/content/rabbit-0",
+    "url": "https://opengameart.org/sites/default/files/rabbit-FBX.7z",
+    "authors": [
+      "\u010cestm\u00edr Dammer (CDmir)",
+      "TinyWorlds"
+    ],
+    "license": "CC0-1.0",
+    "archiveSha256": "dacae75ed379be049d7ab79ee228454f47333b91c2f023df4b969f3b1cf97715",
+    "fbxSha256": "d6f76df69c142dc6b0e7e1d6790a8380c2a44fb48038ed3a1607e9d6cdc35016"
+  },
+  "file": "Models/rabbit.fbx",
+  "sha256": "3692e247634edf2306307e69161a62fa7bf87df7cf68c3c731d3522b85055378",
+  "triangles": 7884,
+  "dimensionsMetresXYZ": [
+    0.18570171296596527,
+    0.36211017961613834,
+    0.4779615253210068
+  ],
+  "bones": {
+    "Main": [
+      0.0,
+      5.0202961574541405e-05,
+      -0.12471552193164825
+    ],
+    "Hips": [
+      5.352054799345751e-09,
+      0.17120538651943207,
+      -0.17920894920825958
+    ],
+    "Spine": [
+      5.352044585293925e-09,
+      0.21505291759967804,
+      -0.13128302991390228
+    ],
+    "Spine.001": [
+      2.6435338362773564e-09,
+      0.21624773740768433,
+      0.034927044063806534
+    ],
+    "Neck": [
+      6.71195277135439e-09,
+      0.17213909327983856,
+      0.08046611398458481
+    ],
+    "Head": [
+      1.0395089233838917e-08,
+      0.21270278096199036,
+      0.13506338000297546
+    ],
+    "Ear_L": [
+      0.016689935699105263,
+      0.24196064472198486,
+      0.1336129903793335
+    ],
+    "Ear_L.001": [
+      0.07172949612140656,
+      0.3584989607334137,
+      0.11240175366401672
+    ],
+    "Ear_R": [
+      -0.016689935699105263,
+      0.24196064472198486,
+      0.1336129903793335
+    ],
+    "Ear_R.001": [
+      -0.07172951102256775,
+      0.35849905014038086,
+      0.11240175366401672
+    ],
+    "FrontUpLeg_L": [
+      0.0412704199552536,
+      0.14022454619407654,
+      0.06821265071630478
+    ],
+    "FrontLeg_L": [
+      0.050546709448099136,
+      0.08758594840765,
+      0.022657256573438644
+    ],
+    "FrontPaw_L": [
+      0.03665517270565033,
+      0.010804911144077778,
+      0.05694873631000519
+    ],
+    "FrontUpLeg_R": [
+      -0.0412704162299633,
+      0.14022456109523773,
+      0.06821265071630478
+    ],
+    "FrontLeg_R": [
+      -0.05054670572280884,
+      0.08758596330881119,
+      0.022657271474599838
+    ],
+    "FrontPaw_R": [
+      -0.036655157804489136,
+      0.010804904624819756,
+      0.05694878101348877
+    ],
+    "BackUpLeg_L": [
+      0.045117586851119995,
+      0.18655258417129517,
+      -0.16815899312496185
+    ],
+    "BackLeg_L": [
+      0.06667618453502655,
+      0.1134999617934227,
+      -0.13316738605499268
+    ],
+    "BackLeg_L.001": [
+      0.04511759802699089,
+      0.057636287063360214,
+      -0.2111310064792633
+    ],
+    "BackPaw_L": [
+      0.050941403955221176,
+      0.010980849154293537,
+      -0.1945560723543167
+    ],
+    "BackUpLeg_R": [
+      -0.045117586851119995,
+      0.18655258417129517,
+      -0.16815899312496185
+    ],
+    "BackLeg_R": [
+      -0.06667617708444595,
+      0.1134999617934227,
+      -0.13316740095615387
+    ],
+    "BackLeg_R.001": [
+      -0.045117590576410294,
+      0.05763627216219902,
+      -0.2111310362815857
+    ],
+    "BackPaw_R": [
+      -0.05094139277935028,
+      0.010980839841067791,
+      -0.1945561170578003
+    ],
+    "Tail": [
+      -1.0075124068364971e-09,
+      0.16992631554603577,
+      -0.20949314534664154
+    ]
+  },
+  "roundtripVerified": true,
+  "runDeformationMetres": 0.2540171564408808,
+  "animations": [
+    {
+      "name": "Armature|RabbitAlert",
+      "frames": [
+        1.0,
+        401.0
+      ]
+    },
+    {
+      "name": "Armature|RabbitDead",
+      "frames": [
+        1.0,
+        2.0
+      ]
+    },
+    {
+      "name": "Armature|RabbitIdle",
+      "frames": [
+        1.0,
+        551.0
+      ]
+    },
+    {
+      "name": "Armature|RabbitJump",
+      "frames": [
+        1.0,
+        25.0
+      ]
+    },
+    {
+      "name": "Armature|RabbitRun",
+      "frames": [
+        1.0,
+        17.0
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "RabbitCoat",
+      "prefix": "rabbit_coat",
+      "file": "Textures/rabbit_coat_albedo.png",
+      "sha256": "96f367bce29f79d1e0ae037440d85c3fd87b7bd003e711964581fe65a04229b0",
+      "sourceFile": "texture/rabbit-skinn.png",
+      "license": "CC0-1.0"
+    },
+    {
+      "name": "RabbitCoat",
+      "prefix": "rabbit_coat",
+      "file": "Textures/rabbit_coat_normal.png",
+      "sha256": "000bbb47c2bfc17d8f0839d0bd3c57485389309a971c914ec7177bb0347b428c",
+      "sourceFile": "texture/rabbit-NORM.png",
+      "license": "CC0-1.0"
+    },
+    {
+      "name": "RabbitFur",
+      "prefix": "rabbit_fur",
+      "file": "Textures/rabbit_fur_albedo.png",
+      "sha256": "81bbbddae95938a74bd873491588475a469895f1045e78a0da83ca85b3985c25",
+      "sourceFile": "texture/Fur-skin.png",
+      "license": "CC0-1.0"
+    }
+  ],
+  "poseBoundsMetres": [
+    {
+      "clip": "Armature|RabbitAlert",
+      "minimumHeight": -0.007632583845406771,
+      "maximumHeight": 0.47125861048698425
+    },
+    {
+      "clip": "Armature|RabbitDead",
+      "minimumHeight": -0.06565381586551666,
+      "maximumHeight": 0.1551036536693573
+    },
+    {
+      "clip": "Armature|RabbitIdle",
+      "minimumHeight": -0.0029277384746819735,
+      "maximumHeight": 0.3863414227962494
+    },
+    {
+      "clip": "Armature|RabbitJump",
+      "minimumHeight": -0.003280205186456442,
+      "maximumHeight": 0.3713255226612091
+    },
+    {
+      "clip": "Armature|RabbitRun",
+      "minimumHeight": 0.002479574643075466,
+      "maximumHeight": 0.27743029594421387
+    }
+  ],
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z"
+}

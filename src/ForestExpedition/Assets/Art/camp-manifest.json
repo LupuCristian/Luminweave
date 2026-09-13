@@ -1,0 +1,141 @@
+{
+  "authorship": "Project-authored camp geometry with adapted CC0 scanned ring stones",
+  "sourceLicense": "Photographed material and scanned rock sources are CC0-1.0; see CAMP-SOURCES.md",
+  "scannedStoneInput": {
+    "file": "Models/rock_a.fbx",
+    "sha256": "f18daf46db47b66748ff666f7ae406c145e20b59ca74f62f259728ea2f629859"
+  },
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "models": [
+    {
+      "file": "tent.fbx",
+      "sha256": "4a64bfe76a904c901be850a9e1c1ef370c20f7e8896479502086a917317bd2dc",
+      "triangles": 7918,
+      "boundsMinimumXYZ": [
+        -1.875929594039917,
+        -0.0458192378282547,
+        -1.8259295225143433
+      ],
+      "boundsMaximumXYZ": [
+        1.875929594039917,
+        1.6070001125335693,
+        1.8259295225143433
+      ],
+      "roundtripVerified": true
+    },
+    {
+      "file": "fire_ring.fbx",
+      "sha256": "afe4e81de65245d71cfd818bc96040229453131e75b044a5a8f53c4158f86d93",
+      "triangles": 7027,
+      "boundsMinimumXYZ": [
+        -0.5302996635437012,
+        0.0049999975599348545,
+        -0.5019074082374573
+      ],
+      "boundsMaximumXYZ": [
+        0.49776992201805115,
+        0.1772618442773819,
+        0.5031729340553284
+      ],
+      "roundtripVerified": true
+    },
+    {
+      "file": "camp_log.fbx",
+      "sha256": "7d8022ffe77e000fc72197343b95c3a3d0ea644f059eceeb6bb29ad3409e2ce5",
+      "triangles": 1336,
+      "boundsMinimumXYZ": [
+        -0.699999988079071,
+        -0.007511164993047714,
+        -0.17909997701644897
+      ],
+      "boundsMaximumXYZ": [
+        0.699999988079071,
+        0.36947497725486755,
+        0.22367438673973083
+      ],
+      "roundtripVerified": true
+    }
+  ],
+  "materials": {
+    "CampCanvas": [
+      "explorer_fabric",
+      [
+        0.6,
+        0.56,
+        0.42
+      ]
+    ],
+    "CampGroundsheet": [
+      "explorer_leather",
+      [
+        0.24,
+        0.27,
+        0.29
+      ]
+    ],
+    "CampMetal": [
+      "rifle_metal",
+      [
+        0.8,
+        0.8,
+        0.8
+      ]
+    ],
+    "CampStone": [
+      "rock",
+      [
+        0.8,
+        0.8,
+        0.8
+      ]
+    ],
+    "CampBark": [
+      "bark",
+      [
+        0.65,
+        0.62,
+        0.58
+      ]
+    ],
+    "CampWood": [
+      "rifle_wood",
+      [
+        0.75,
+        0.73,
+        0.69
+      ]
+    ],
+    "CampCharred": [
+      "bark",
+      [
+        0.1,
+        0.105,
+        0.11
+      ]
+    ],
+    "CampAsh": [
+      "forest_floor",
+      [
+        0.23,
+        0.235,
+        0.24
+      ]
+    ]
+  },
+  "collisionContract": {
+    "tentInterior": [
+      2.4,
+      1.6,
+      2.8
+    ],
+    "openDoorFacing": "+Z",
+    "guyRopeFootprintXZ": [
+      3.8,
+      3.8
+    ],
+    "fireDiameter": 1.05,
+    "logLength": 1.4
+  }
+}

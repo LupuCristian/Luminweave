@@ -3,8 +3,100 @@
   "assets": [
     {
       "file": "report01.wav",
-      "bytes": 26924,
-      "sha256": "2ce5f1607bc92976ef6f201228062327b018b6eac4652defb952370b22b1a778",
+      "bytes": 40364,
+      "sha256": "5f93fe55c0ba97fce7253d83401d57c183149c869622d7826fe015865e173523",
+      "source_sha256": "c61948fe17d7c0e4f4146dff52a70943686fe901da58d14bfe2f097e3a12d70f",
+      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
+      "archive_member": "Prepared SFX Library/AK-47/C_27P.wav",
+      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
+      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
+      "start_seconds": 1.086,
+      "duration_seconds": 0.42,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -2.85,
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -29.12,
+      "recorded_body_layer": null
+    },
+    {
+      "file": "report02.wav",
+      "bytes": 40364,
+      "sha256": "fa67cc7a68e816b6182cb3f2c03f935bfcbf2cf807e482dd4b0875f2e2fa0b75",
+      "source_sha256": "c61948fe17d7c0e4f4146dff52a70943686fe901da58d14bfe2f097e3a12d70f",
+      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
+      "archive_member": "Prepared SFX Library/AK-47/C_27P.wav",
+      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
+      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
+      "start_seconds": 6.645,
+      "duration_seconds": 0.42,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -2.85,
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -27.58,
+      "recorded_body_layer": null
+    },
+    {
+      "file": "report03.wav",
+      "bytes": 40364,
+      "sha256": "6085da0ccadb9b21d8c2e91d747cfc634761649234bb6451e4ee02975dc9b484",
+      "source_sha256": "d8731d4c9afce639964fbb5a529677e75c6eb316176aee405d6f634707360987",
+      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
+      "archive_member": "Prepared SFX Library/AK-47/C_29P.wav",
+      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
+      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
+      "start_seconds": 1.239,
+      "duration_seconds": 0.42,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -2.85,
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -23.92,
+      "recorded_body_layer": null
+    },
+    {
+      "file": "report04.wav",
+      "bytes": 40364,
+      "sha256": "94c4faaa023158805ca2dfcac693b2513ecf3cd25078e7799ccbe068971af3de",
+      "source_sha256": "d8731d4c9afce639964fbb5a529677e75c6eb316176aee405d6f634707360987",
+      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
+      "archive_member": "Prepared SFX Library/AK-47/C_29P.wav",
+      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
+      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
+      "start_seconds": 5.784,
+      "duration_seconds": 0.42,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak_dbfs": -2.85,
+      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
+      "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -27.41,
+      "recorded_body_layer": null
+    },
+    {
+      "file": "report05.wav",
+      "bytes": 40364,
+      "sha256": "edea8d39683699dede19e694276a3ecd892fc6b83a3c2baef11cc0f11f50c2d2",
       "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
       "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
       "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
@@ -15,84 +107,14 @@
       "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
       "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
       "start_seconds": 0.604,
-      "duration_seconds": 0.28,
+      "duration_seconds": 0.42,
       "sample_rate": 48000,
       "channels": 1,
       "peak_dbfs": -2.85,
       "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Prepared 96 kHz PCM WAV",
-      "recorded_body_layer": {
-        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
-        "start_seconds": 0.343,
-        "duration_seconds": 0.14,
-        "peak_before_mix": 0.13,
-        "band_hz": [
-          70,
-          1700
-        ]
-      }
-    },
-    {
-      "file": "report02.wav",
-      "bytes": 26924,
-      "sha256": "45cb3524c7d79f972097d1f08bdb791b51f636d757c15c0f1d1fa7614a42b128",
-      "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
-      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
-      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
-      "archive_member": "Prepared SFX Library/AK-47/C_28P.wav",
-      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
-      "license": "CC0-1.0",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
-      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 3.25,
-      "duration_seconds": 0.28,
-      "sample_rate": 48000,
-      "channels": 1,
-      "peak_dbfs": -2.85,
-      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV",
-      "recorded_body_layer": {
-        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
-        "start_seconds": 4.405,
-        "duration_seconds": 0.14,
-        "peak_before_mix": 0.13,
-        "band_hz": [
-          70,
-          1700
-        ]
-      }
-    },
-    {
-      "file": "report03.wav",
-      "bytes": 26924,
-      "sha256": "9a1f967b583fb2717f0e5d970bdff51efcf13a4280790e07dad61e7c428a31b8",
-      "source_sha256": "e0934c1d79192d2216db62fdf6ab57bf9d5d585267af367a1cfb21f0972a537d",
-      "source_url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
-      "archive_sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6",
-      "archive_member": "Prepared SFX Library/AK-47/C_28P.wav",
-      "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
-      "license": "CC0-1.0",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "license_evidence_url": "https://opengameart.org/content/the-free-firearm-sound-library",
-      "author_evidence_url": "https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/",
-      "start_seconds": 6.013,
-      "duration_seconds": 0.28,
-      "sample_rate": 48000,
-      "channels": 1,
-      "peak_dbfs": -2.85,
-      "processing": "Mono excerpt; 45 Hz high-pass; 19000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Prepared 96 kHz PCM WAV",
-      "recorded_body_layer": {
-        "source_sha256": "5c3261c3bdd7657fd07c141f1f683bef06c2e03da475f43f3943f755360a4994",
-        "start_seconds": 0.343,
-        "duration_seconds": 0.14,
-        "peak_before_mix": 0.13,
-        "band_hz": [
-          70,
-          1700
-        ]
-      }
+      "rms_dbfs": -24.84,
+      "recorded_body_layer": null
     },
     {
       "file": "reflection01.wav",
@@ -114,6 +136,7 @@
       "peak_dbfs": -11.06,
       "processing": "Mono excerpt; 110 Hz high-pass; 3200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -31.34,
       "recorded_body_layer": null
     },
     {
@@ -136,6 +159,7 @@
       "peak_dbfs": -11.06,
       "processing": "Mono excerpt; 110 Hz high-pass; 3200 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Prepared 96 kHz PCM WAV",
+      "rms_dbfs": -28.98,
       "recorded_body_layer": null
     },
     {
@@ -158,6 +182,7 @@
       "peak_dbfs": -3.88,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Published HQ MP3 derivative",
+      "rms_dbfs": -28.39,
       "recorded_body_layer": null
     },
     {
@@ -180,6 +205,7 @@
       "peak_dbfs": -3.35,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Published HQ MP3 derivative",
+      "rms_dbfs": -24.36,
       "recorded_body_layer": null
     },
     {
@@ -202,6 +228,7 @@
       "peak_dbfs": -3.88,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Published HQ MP3 derivative",
+      "rms_dbfs": -19.73,
       "recorded_body_layer": null
     },
     {
@@ -224,67 +251,24 @@
       "peak_dbfs": -3.35,
       "processing": "Mono excerpt; 110 Hz high-pass; 12000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
       "source_format": "Published HQ MP3 derivative",
-      "recorded_body_layer": null
-    },
-    {
-      "file": "mechanism01.wav",
-      "bytes": 10608,
-      "sha256": "d6b1333384d7c8a3a29728c5fb9cea0a0ca086d2b4eea7bed7cd169703504a3f",
-      "source_sha256": "2c7c22f02ab43cdefcaf6fe3d4ca46045d14f1bc352b893566c0a9dce91e3473",
-      "source_url": "https://cdn.freesound.org/previews/241/241257_3310361-hq.mp3",
-      "archive_sha256": null,
-      "archive_member": null,
-      "author": "Danwardvs",
-      "license": "CC0-1.0",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "license_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
-      "author_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
-      "start_seconds": 0.205,
-      "duration_seconds": 0.11004166666666666,
-      "sample_rate": 48000,
-      "channels": 1,
-      "peak_dbfs": -5.68,
-      "processing": "Mono excerpt; 1200 Hz high-pass; 10000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative",
-      "recorded_body_layer": null
-    },
-    {
-      "file": "mechanism02.wav",
-      "bytes": 10608,
-      "sha256": "77a73bcd4ba43621221eb48ba2d1f51f8bbd99e90ed4fc1976199b508b2d58b4",
-      "source_sha256": "2c7c22f02ab43cdefcaf6fe3d4ca46045d14f1bc352b893566c0a9dce91e3473",
-      "source_url": "https://cdn.freesound.org/previews/241/241257_3310361-hq.mp3",
-      "archive_sha256": null,
-      "archive_member": null,
-      "author": "Danwardvs",
-      "license": "CC0-1.0",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "license_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
-      "author_evidence_url": "https://freesound.org/people/Danwardvs/sounds/241257/",
-      "start_seconds": 0.985,
-      "duration_seconds": 0.11004166666666666,
-      "sample_rate": 48000,
-      "channels": 1,
-      "peak_dbfs": -5.68,
-      "processing": "Mono excerpt; 1200 Hz high-pass; 10000 Hz low-pass; polyphase resampling; boundary fades; peak normalization",
-      "source_format": "Published HQ MP3 derivative",
+      "rms_dbfs": -21.92,
       "recorded_body_layer": null
     }
   ],
-  "mix_pitch_variant_absolute_sum_peak": 0.85946,
+  "mix_pitch_variant_absolute_sum_peak": 0.93631,
   "mix_checks": [
     {
       "shot_interval_seconds": 0.14,
-      "absolute_sum_peak": 0.8520929836681811
+      "absolute_sum_peak": 0.9363081360685653
     },
     {
       "shot_interval_seconds": 0.22,
-      "absolute_sum_peak": 0.8594639899154913
+      "absolute_sum_peak": 0.8664085327507258
     },
     {
       "shot_interval_seconds": 0.35,
-      "absolute_sum_peak": 0.7975120079891479
+      "absolute_sum_peak": 0.8421447301048027
     }
   ],
-  "mix_note": "20 shots at each interval, maximum envelopes across every variation and runtime pitch displacement, per-shot actions/reflections plus a maximum handling transient; excludes other game audio"
+  "mix_note": "20 shots at each interval, maximum envelopes across every variation and runtime pitch displacement, pessimistic per-shot reflections plus a maximum handling transient; excludes other game audio"
 }
