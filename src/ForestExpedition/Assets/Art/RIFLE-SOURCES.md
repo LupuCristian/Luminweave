@@ -34,10 +34,32 @@ and moving pivots are checked after FBX export and reimport:
 | `RifleMagazine` pivot | (0, -0.035, 0.020) |
 | `RifleBolt` pivot | (0, 0.020, 0.035) |
 | `RifleTrigger` pivot | (0, -0.031, -0.071) |
+| `RifleBoltGrip` | (0.048, 0.032, 0.088) |
+| `RifleEjection` | (0.029, 0.035, 0.060) |
 
 The muzzle geometry ends at z=0.552 m, 7 mm behind the existing muzzle socket.
 The stock ends at z=-0.404 m. Root/part scale, marker positions, dimensions,
 UV presence, finite geometry and corner normals are validated after roundtrip.
+The helper explicitly compensates the FBX importer's X handedness reflection;
+the charging-handle mesh occupies Unity x=0.0094..0.0521 m on the right side.
+Its grip socket is checked within 5 mm of the actual outer handle vertex centre.
+The charging socket exports under the common root and is attached to the bolt
+at runtime while preserving its imported pose. The ejection socket remains on
+the receiver. The right hand releases the pistol grip to charge the handle after
+the left hand returns from the magazine to the handguard. Shot cycling reaches
+its rear stop 40 ms after the accepted shot, matching the recorded cycle attack.
+
+The body keeps shoulder roots attached to its posed torso, then fits both wrist
+contacts by moving the rigid weapon before solving its two fixed-length arm
+chains. A forward torso stance preserves normal eye relief. Axial adjustment
+preserves optical alignment where reach permits it; an overhead target beyond
+the actual arm arc lowers the complete rifle beside the eye until both contacts
+fit. The barrel keeps its direction while the optic naturally leaves the eye;
+the lateral clearance prevents the scope housing from crossing the camera. The final endpoint
+guard also prevents physics-held objects or swimming targets from stretching
+the skin while those contacts are temporarily outside reach. Native first-person
+diagnostics measure actual bone lengths, shoulder and grip errors throughout
+walking, sprinting, crouching, firing, both reload phases and steep view angles.
 
 Rebuild from the repository root:
 
@@ -67,6 +89,9 @@ the main tube 31 mm, the objective housing 42.8 mm and the overall length 275 mm
 Its 98 mm axis height clears the existing rifle receiver and forward sight. The
 adapter reaches the actual left receiver wall, with a continuous low rail,
 5 mm ring feet, chamfered close-fitting rings and recessed hex fasteners.
+It shares the rifle helper's explicit handedness conversion: the plate is on
+Unity negative X, clear of the positive-X charging handle; the windage cap is
+on the right. The ocular dimensions and centreline remain unchanged.
 
 The model supplies five shared mesh/material groups: `OpticMetal`, `OpticRubber`,
 `OpticFasteners`, `OpticMarkings` and `OpticObjectiveGlass`. `RifleOptic` assigns

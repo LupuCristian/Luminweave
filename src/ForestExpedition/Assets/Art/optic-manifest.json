@@ -6,8 +6,8 @@
   "axisForward": "+Z",
   "model": {
     "file": "src/ForestExpedition/Assets/Resources/WeaponOptics/field_optic.fbx",
-    "bytes": 354556,
-    "sha256": "69332d5b6b258607fb33a0a856e716ddc60572421eb047116ffc459b31f8342b",
+    "bytes": 356956,
+    "sha256": "fc316ecc8a27edd22902e616ae81a7b9466015893b20d2bd2b50f4d6573157b5",
     "ocularDiameterMetres": 0.048,
     "tubeDiameterMetres": 0.031,
     "objectiveDiameterMetres": 0.0428,
@@ -36,7 +36,7 @@
       ],
       "maximum": [
         0.027499999850988388,
-        0.033861301839351654,
+        0.03369421884417534,
         0.13899999856948853
       ]
     }

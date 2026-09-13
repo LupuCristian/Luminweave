@@ -25,17 +25,19 @@ SOURCE_HASH = 'f6ec87cbdf8394a1c09ff42a3377b26da6149ea07024690a91307352506ef376'
 SOCKETS = {
     'RifleGrip': (0, -.106, -.139), 'RifleSupport': (0, -.035, .205),
     'RifleMuzzle': (0, .017, .559), 'Grip_R': (0, -.106, -.139), 'Grip_L': (0, -.035, .205),
+    'RifleBoltGrip': (.048, .032, .088), 'RifleEjection': (.029, .035, .060),
 }
 PIVOTS = {'RifleMagazine': (0, -.035, .020), 'RifleBolt': (0, .020, .035), 'RifleTrigger': (0, -.031, -.071)}
 
 
 def point(value):
     x, y, z = value
-    return Vector((x, -z, y))
+    # FBX's right-handed axes are reflected on X by the Unity model importer.
+    return Vector((-x, -z, y))
 
 
 def unity(value):
-    return [value.x, value.z, -value.y]
+    return [-value.x, value.z, -value.y]
 
 
 def clear():
@@ -196,9 +198,9 @@ def build():
                 forward = -.139 + (p.y - grip_z) / (support_z - grip_z) * (.205 + .139)
             else:
                 forward = .205 + (p.y - support_z) / (muzzle_high.y - support_z) * (.552 - .205)
-            # Mirrored authoring-forward convention puts the ejection side on
-            # the right, while the exporter preserves Unity +Z forward.
-            vertex.co = (p.x - barrel_x, -forward, p.z - barrel_y + .017)
+            # Counter the FBX -> Unity handedness reflection. The reviewed
+            # charging handle/receiver controls must be on Unity +X (right).
+            vertex.co = (barrel_x - p.x, -forward, p.z - barrel_y + .017)
         obj.data.materials.clear()
         obj.data.materials.append(wood if obj in wood_parts else metal)
         prepare_surface(obj, obj in wood_parts)
@@ -224,7 +226,7 @@ def build():
         bake_anim=False, add_leaf_bones=False, mesh_smooth_type='FACE', path_mode='STRIP', embed_textures=False)
     report = {'file': OUTPUT.name, 'triangles': sum(triangles(obj) for obj in outputs),
         'dimensionsMetresXYZ': [high.x-low.x, high.z-low.z, high.y-low.y],
-        'boundsUnity': {'minimum': [low.x, low.z, -high.y], 'maximum': [high.x, high.z, -low.y]},
+        'boundsUnity': {'minimum': [-high.x, low.z, -high.y], 'maximum': [-low.x, high.z, -low.y]},
         'parts': {obj.name: {'pivot': unity(obj.location), 'triangles': triangles(obj)} for obj in outputs},
         'markers': SOCKETS, 'sha256': hashlib.sha256(OUTPUT.read_bytes()).hexdigest()}
     validate(report)
@@ -250,6 +252,25 @@ def validate(report):
             raise ValueError(f'Unexpected object scale: {obj.name}')
         if not all(math.isfinite(c) for normal in obj.data.corner_normals for c in normal.vector):
             raise ValueError(f'Invalid corner normals: {obj.name}')
+    bolt = bpy.data.objects['RifleBolt']
+    bolt_points = [unity(bolt.matrix_world @ vertex.co) for vertex in bolt.data.vertices]
+    bolt_minimum = [min(p[i] for p in bolt_points) for i in range(3)]
+    bolt_maximum = [max(p[i] for p in bolt_points) for i in range(3)]
+    if bolt_minimum[0] < .005 or bolt_maximum[0] < .04:
+        raise ValueError('Charging handle is not on the Unity right-hand side.')
+    outer_tip = [p for p in bolt_points if p[0] > bolt_maximum[0] - .01]
+    tip_centre = [sum(p[i] for p in outer_tip) / len(outer_tip) for i in range(3)]
+    grip_error = math.sqrt(sum((a-b)**2 for a,b in zip(tip_centre, SOCKETS['RifleBoltGrip'])))
+    if grip_error > .005:
+        raise ValueError('Charging grip is not seated on the actual exterior handle tip.')
+    report['chargingHandleTipCentre'] = tip_centre
+    report['chargingGripTipErrorMetres'] = grip_error
+    # Export the socket under the common root to avoid FBX's nested mesh/empty
+    # axis bake ambiguity. RifleWeapon reparents it to the bolt preserving its
+    # imported world pose before movement starts.
+    report['chargingGripRuntimeParent'] = 'RifleBolt'
+    report['boltUnityBounds'] = {'minimum': bolt_minimum, 'maximum': bolt_maximum}
+    report['rightSideMechanismVerified'] = True
     report['roundtripVerified'] = True
     report['runtimeMeshCount'] = len(meshes)
 
@@ -309,7 +330,7 @@ def main():
             'licenseUrl': 'https://creativecommons.org/publicdomain/zero/1.0/',
             'licenseEvidence': 'https://opengameart.org/content/high-poly-ak-47',
             'url': SOURCE_URL, 'bytes': 842609, 'sha256': SOURCE_HASH},
-        'adaptation': 'Socket-fitted static game exterior; grouped moving meshes, metre-scaled material UVs and weighted normals.',
+        'adaptation': 'Socket-fitted exterior with verified Unity +X charging handle, moving charging grip and right ejection socket; metre-scaled material UVs and outward weighted normals.',
         'model': report}
     (ART / 'rifle-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     if '--preview' in sys.argv: preview()

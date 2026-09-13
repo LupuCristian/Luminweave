@@ -200,8 +200,8 @@ def verify(report):
     if not .056 < top < .065: raise ValueError('Rifle receiver changed; refit scope mount.')
     report.update(roundtripVerified=True,runtimeMeshCount=len(meshes),receiverTopMetres=top,
                   railUndersideMetres=.069,ringFootBottomMetres=.0745,
-                  boundsUnity={'minimum':unity(Vector((low.x,high.y,low.z))),
-                               'maximum':unity(Vector((high.x,low.y,high.z)))})
+                  boundsUnity={'minimum':unity(Vector((high.x,high.y,low.z))),
+                               'maximum':unity(Vector((low.x,low.y,high.z)))})
     # Preview uses the exported asset, offset exactly as the game does.
     optic=bpy.data.objects['field_optic']; optic.location+=point((0,AXIS_HEIGHT,0))
 
