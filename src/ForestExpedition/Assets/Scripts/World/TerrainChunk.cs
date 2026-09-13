@@ -76,6 +76,7 @@ namespace ForestExpedition.World
             var ferns = new List<Matrix4x4>();
             var grass = new List<Matrix4x4>();
             var closeGrass = new List<Matrix4x4>();
+            var treeResponses = new List<TreeResponse>();
             int cells = Mathf.RoundToInt(settings.ChunkSize / settings.TreeSpacing);
             float step = settings.ChunkSize / (float)cells;
             for (int z = 0; z < cells; z++)
@@ -102,6 +103,10 @@ namespace ForestExpedition.World
                     collider.radius = 0.25f * scale;
                     collider.height = (broadleaf ? 6f : 13f) * scale;
                     collider.center = Vector3.up * collider.height * 0.5f;
+                    var response = trunk.AddComponent<TreeResponse>();
+                    response.Initialize(assets, broadleaf ? assets.Birch : species < 0.64f ? assets.PineA : assets.PineB,
+                        point, rotation, scale, broadleaf);
+                    treeResponses.Add(response);
                     TreeCount++;
                 }
 
@@ -111,10 +116,22 @@ namespace ForestExpedition.World
                 double wx = baseX + sampler.Random01(hashX, hashZ, 503) * settings.ChunkSize;
                 double wz = baseZ + sampler.Random01(hashX, hashZ, 509) * settings.ChunkSize;
                 float h = sampler.Height(wx, wz);
-                if (h < -0.5f) continue;
                 if (i >= 18 && h > 2.0f) continue;
                 float scale = (i < 18 ? 0.35f : 0.12f) + sampler.Random01(hashX, hashZ, 521) * (i < 18 ? 1.15f : 0.6f);
+                if (h < -0.3f) scale *= 0.5f;
                 Vector3 point = new Vector3((float)(wx - baseX), h - scale * 0.11f, (float)(wz - baseZ));
+                // Keep the boulder mesh and its collider clear of established tree roots.
+                // The imported rocks fit within a two-metre horizontal radius before scaling.
+                float rootClearance = 2f * scale + 0.4f;
+                bool overlapsTree = false;
+                foreach (TreeResponse tree in treeResponses)
+                {
+                    Vector3 offset = tree.transform.localPosition - point;
+                    if (offset.x * offset.x + offset.z * offset.z >= rootClearance * rootClearance) continue;
+                    overlapsTree = true;
+                    break;
+                }
+                if (overlapsTree) continue;
                 Matrix4x4 matrix = Matrix4x4.TRS(point, Quaternion.Euler(0, sampler.Random01(hashX, hashZ, 523) * 360, 0),
                     new Vector3(scale, scale * 0.8f, scale));
                 (i % 2 == 0 ? rocksA : rocksB).Add(matrix);
@@ -165,21 +182,22 @@ namespace ForestExpedition.World
                 }
 
             var canopy = gameObject.AddComponent<VegetationBatch>();
-            canopy.Initialize(camera, 115, settings.ChunkSize);
+            canopy.Initialize(camera, 115, settings.ChunkSize, 0, true, 0.2f);
             canopy.Add(assets.PineA, pineA, assets, assets.BarkMaterial, true);
             canopy.Add(assets.PineB, pineB, assets, assets.BarkMaterial, true);
             canopy.Add(assets.Birch, birch, assets, assets.BirchBarkMaterial, true);
             var distantCanopy = gameObject.AddComponent<VegetationBatch>();
-            distantCanopy.Initialize(camera, 425, settings.ChunkSize, 115);
+            distantCanopy.Initialize(camera, 425, settings.ChunkSize, 115, true);
             distantCanopy.Add(assets.PineALod != null ? assets.PineALod : assets.PineA, pineA, assets, assets.BarkMaterial, true);
             distantCanopy.Add(assets.PineBLod != null ? assets.PineBLod : assets.PineB, pineB, assets, assets.BarkMaterial, true);
             distantCanopy.Add(assets.BirchLod != null ? assets.BirchLod : assets.Birch, birch, assets, assets.BirchBarkMaterial, true);
+            foreach (var response in treeResponses) response.BindBatches(canopy, distantCanopy);
             var stones = gameObject.AddComponent<VegetationBatch>();
             stones.Initialize(camera, 220, settings.ChunkSize);
             stones.Add(assets.RockA, rocksA, assets, assets.RockMaterial, true);
             stones.Add(assets.RockB, rocksB, assets, assets.RockMaterial, true);
             var understory = gameObject.AddComponent<VegetationBatch>();
-            understory.Initialize(camera, 140, settings.ChunkSize);
+            understory.Initialize(camera, 105, settings.ChunkSize, 0, true, 1.8f);
             understory.Add(assets.Fern, ferns, assets, assets.FernMaterial, true);
             understory.Add(assets.Grass, grass, assets, assets.GrassMaterial, false);
             var nearbyPlants = gameObject.AddComponent<VegetationBatch>();

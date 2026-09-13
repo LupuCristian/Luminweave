@@ -41,7 +41,9 @@ namespace ForestExpedition.Editor
                 if (importer == null) continue;
                 importer.globalScale = 1;
                 importer.useFileScale = true;
-                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                bool articulated = filename.Contains("trout") || filename.Contains("raven") || filename.Contains("deer")
+                    || filename.Contains("explorer_body") || filename.Contains("trail_rifle");
+                importer.materialImportMode = articulated ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
                 importer.importAnimation = false;
                 // Runtime static collision cooks these three shared meshes once; foliage needs no CPU copy.
                 importer.isReadable = filename.Contains("rock_") || filename.Contains("fallen_log");
@@ -54,11 +56,12 @@ namespace ForestExpedition.Editor
             library.RockA = Model("rock_a"); library.RockB = Model("rock_b");
             library.Fern = Model("fern"); library.Grass = Model("grass_clump");
             library.Stick = Model("stick"); library.FallenLog = Model("fallen_log");
-            library.BarkMaterial = Lit("Bark", "bark", false, new Color(0.85f, 0.82f, 0.75f), 0.23f);
+            PrepareWildlife(library);
+            library.BarkMaterial = Lit("Bark", "bark", false, new Color(0.74f, 0.73f, 0.69f), 0.43f);
             library.NeedleMaterial = Lit("Needles", "pine_needles", true, new Color(0.8f, 0.89f, 0.68f), 0.2f);
             library.BirchBarkMaterial = Lit("Birch bark", "birch_bark", false, new Color(0.88f, 0.9f, 0.87f), 0.22f);
             library.BirchLeafMaterial = Lit("Birch leaves", "birch_leaves", true, new Color(0.78f, 0.91f, 0.68f), 0.25f);
-            library.RockMaterial = Lit("Mossy rock", "rock", false, Color.white, 0.38f);
+            library.RockMaterial = Lit("Mossy rock", "rock", false, new Color(0.82f, 0.85f, 0.84f), 0.62f);
             library.FernMaterial = Lit("Fern", "fern", true, new Color(0.84f, 0.96f, 0.79f), 0.3f);
             library.GrassMaterial = Lit("Grass", "grass", true, new Color(0.85f, 0.94f, 0.77f), 0.25f);
             library.TerrainMaterial = MaterialAsset("Forest terrain", "HDRP/TerrainLit");
@@ -123,8 +126,8 @@ namespace ForestExpedition.Editor
             layer.smoothness = smoothness;
             layer.diffuseRemapMin = Vector4.zero;
             layer.diffuseRemapMax = new Vector4(tint.r, tint.g, tint.b, 1);
-            layer.maskMapRemapMin = new Vector4(0, 0.55f, 0, 0.02f);
-            layer.maskMapRemapMax = new Vector4(0, 1, 1, 0.42f);
+            layer.maskMapRemapMin = new Vector4(0, 0.55f, 0, 0.15f);
+            layer.maskMapRemapMax = new Vector4(0, 1, 1, 0.78f);
             EditorUtility.SetDirty(layer);
             return layer;
         }
@@ -176,6 +179,42 @@ namespace ForestExpedition.Editor
             if (material == null) { material = new Material(shader) { name = name }; AssetDatabase.CreateAsset(material, path); }
             else material.shader = shader;
             return material;
+        }
+
+        private static void PrepareWildlife(ForestAssets library)
+        {
+            string[] names = { "TroutSkin", "TroutFin", "RavenFeather", "RavenBeak", "DeerFur", "DeerDark", "DeerPale",
+                "ExplorerJacket", "ExplorerTrousers", "ExplorerBoots", "ExplorerGloves", "Eye", "RifleMetal", "RifleWood" };
+            string[] textures = { "trout_skin", "trout_fin", "raven_feather", "raven_beak", "deer_fur", "deer_dark", "deer_pale",
+                "explorer_jacket", "explorer_trousers", "explorer_boots", "explorer_gloves", "wildlife_eye", "rifle_metal", "rifle_wood" };
+            library.WildlifeMaterials = new Material[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                bool glossy = names[i].Contains("Trout") || names[i] == "Eye";
+                Material material = Lit(names[i], textures[i], false, Color.white, glossy ? 0.8f : 0.38f);
+                material.SetFloat("_SmoothnessRemapMin", glossy ? 0.45f : 0.08f);
+                material.SetFloat("_SmoothnessRemapMax", glossy ? 0.96f : 0.67f);
+                if (names[i] == "RifleMetal")
+                {
+                    material.SetFloat("_Metallic", 0.85f);
+                    material.SetFloat("_MetallicRemapMin", 0.85f);
+                    material.SetFloat("_MetallicRemapMax", 0.85f);
+                }
+                HDMaterial.ValidateMaterial(material);
+                EditorUtility.SetDirty(material);
+                library.WildlifeMaterials[i] = material;
+            }
+            foreach (string model in new[] { "trout", "raven", "deer", "explorer_body", "trail_rifle" })
+            {
+                string path = "Assets/Art/Models/" + model + ".fbx";
+                var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (importer == null) continue;
+                foreach (var material in library.WildlifeMaterials)
+                    importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), material.name), material);
+                importer.SaveAndReimport();
+            }
+            library.Trout = Model("trout"); library.Raven = Model("raven"); library.Deer = Model("deer");
+            library.ExplorerBody = Model("explorer_body"); library.Rifle = Model("trail_rifle");
         }
 
         private static T LoadOrCreate<T>(string path) where T : ScriptableObject

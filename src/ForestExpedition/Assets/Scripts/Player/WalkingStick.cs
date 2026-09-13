@@ -11,6 +11,8 @@ namespace ForestExpedition.Player
         private bool strikePending;
         private float inspectBlend;
         private Material fallbackMaterial;
+        public Vector3 GripPosition => transform.TransformPoint(new Vector3(-0.016f, 0.27f, 0));
+        public Quaternion GripRotation => transform.rotation;
 
         public void Initialize(Transform visual)
         {
@@ -49,6 +51,7 @@ namespace ForestExpedition.Player
             if (swingTime < SwingDuration) return false;
             swingTime = 0;
             strikePending = true;
+            inspectBlend = 0;
             return true;
         }
 
@@ -56,7 +59,7 @@ namespace ForestExpedition.Player
         {
             var previousTime = swingTime;
             swingTime = Mathf.Min(swingTime + deltaTime, SwingDuration);
-            inspectBlend = Mathf.Lerp(inspectBlend, inspect ? 1 : 0, 1 - Mathf.Exp(-deltaTime * 10));
+            inspectBlend = Mathf.Lerp(inspectBlend, inspect && swingTime >= SwingDuration ? 1 : 0, 1 - Mathf.Exp(-deltaTime * 10));
             var swing = Mathf.Sin(Mathf.Clamp01(swingTime / SwingDuration) * Mathf.PI);
             SetPose(swing, bobPhase, movement, Mathf.Clamp(look.x * 0.07f, -2, 2));
             if (strikePending && previousTime < 0.16f && swingTime >= 0.16f)
@@ -69,10 +72,10 @@ namespace ForestExpedition.Player
 
         private void SetPose(float swing, float phase, float movement, float sway)
         {
-            var restingPosition = new Vector3(0.41f, -0.64f, 0.85f);
-            var raisedPosition = new Vector3(0.04f, -0.1f, 0.72f);
+            var restingPosition = new Vector3(0.23f, -0.43f, 0.4f);
+            var raisedPosition = new Vector3(0.12f, -0.23f, 0.55f);
             transform.localPosition = Vector3.Lerp(restingPosition, raisedPosition, inspectBlend)
-                + new Vector3(-swing * 0.14f, Mathf.Sin(phase * 2) * movement * 0.018f + swing * 0.05f, swing * 0.2f);
+                + new Vector3(-swing * 0.14f, Mathf.Sin(phase * 2) * movement * 0.018f + swing * 0.18f, swing * 0.2f);
             var restingAngles = new Vector3(-8, -8, -11);
             var raisedAngles = new Vector3(-62, -25, 28);
             var angles = Vector3.Lerp(restingAngles, raisedAngles, inspectBlend);

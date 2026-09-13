@@ -40,13 +40,17 @@ namespace ForestExpedition
             WorldSampler sampler = new WorldSampler(worldSettings.Seed);
             Vector2 start = new Vector2(18, -19);
             float heading = -25;
+            string selectedView = "shore";
             string[] launchArgs = Environment.GetCommandLineArgs();
             int viewOption = Array.IndexOf(launchArgs, "--view");
             if (viewOption >= 0 && viewOption + 1 < launchArgs.Length)
             {
+                selectedView = launchArgs[viewOption + 1];
                 if (launchArgs[viewOption + 1] == "river") { start = new Vector2(31, -19); heading = -32; }
                 if (launchArgs[viewOption + 1] == "shore") { start = new Vector2(18, -19); heading = -25; }
                 if (launchArgs[viewOption + 1] == "grove") { start = new Vector2(61, -43); heading = -60; }
+                if (selectedView == "underwater") { start = new Vector2((float)sampler.RiverCenter(-17) + 3, -17); heading = -10; }
+                if (selectedView == "wildlife") { start = new Vector2(28, -13); heading = -20; }
             }
             var playerObject = new GameObject("Explorer");
             playerObject.transform.position = new Vector3(start.x, sampler.Height(start.x, start.y) + 0.12f, start.y);
@@ -71,7 +75,21 @@ namespace ForestExpedition
                 stick = model.transform;
             }
             explorer = playerObject.AddComponent<FirstPersonExplorer>();
-            explorer.Initialize(cameraView, stick);
+            Transform body = null;
+            Transform rifle = null;
+            if (assets.ExplorerBody != null)
+            {
+                var model = Instantiate(assets.ExplorerBody);
+                assets.ApplyWildlifeMaterials(model);
+                body = model.transform;
+            }
+            if (assets.Rifle != null)
+            {
+                var model = Instantiate(assets.Rifle);
+                assets.ApplyWildlifeMaterials(model);
+                rifle = model.transform;
+            }
+            explorer.Initialize(cameraView, stick, body, rifle);
             ForestAtmosphere.Create(cameraView, playerObject.transform);
             if (explorer.Flashlight != null)
             {
@@ -81,7 +99,9 @@ namespace ForestExpedition
             world = new GameObject("Streamed forest").AddComponent<ForestWorld>();
             world.Initialize(worldSettings, assets, playerObject.transform, cameraView);
             world.EnsureAt(playerObject.transform.position);
+            explorer.Respawning += world.EnsureAt;
             explorer.IsWaterAtPosition = world.IsWaterAt;
+            world.OriginShifted += explorer.ShiftOrigin;
             hud = gameObject.AddComponent<ExplorerHud>();
             hud.Initialize(explorer);
             var ambience = gameObject.AddComponent<ForestAmbience>();
@@ -89,10 +109,29 @@ namespace ForestExpedition
             var effects = gameObject.AddComponent<WorldImpactEffects>();
             effects.Initialize(assets.RippleMaterial, world);
             explorer.Impact += effects.PlayImpact;
+            explorer.Footstep += effects.PlayFootstep;
             world.OriginShifted += effects.ShiftOrigin;
+            var looseObjects = new GameObject("Loose forest objects").AddComponent<LooseForestObjects>();
+            looseObjects.Initialize(assets, world, explorer, effects);
+            var wildlife = new GameObject("Local wildlife").AddComponent<WildlifePopulation>();
+            wildlife.Initialize(assets, world, explorer);
+            explorer.NoiseEmitted += wildlife.Startle;
+            gameObject.AddComponent<LeafLitter>().Initialize(world, explorer, assets.BarkMaterial);
+            gameObject.AddComponent<ForestWeather>().Initialize(cameraView, explorer, world, assets.RippleMaterial);
+            if (selectedView == "underwater")
+            {
+                explorer.Teleport(new Vector3(start.x, -2.9f, start.y));
+                explorer.SetViewAngles(heading, 7);
+            }
+            if (selectedView == "body") explorer.SetViewAngles(heading, 78);
+            if (selectedView == "rifle") explorer.SelectWeapon(true);
             Debug.Log("FOREST_STARTED seed=" + worldSettings.Seed + " graphics=" + SystemInfo.graphicsDeviceName);
-            if (ExplorerSmokeTest.IsRequested)
+            if (EcologySmokeTest.IsRequested)
+                gameObject.AddComponent<EcologySmokeTest>().Initialize(world, explorer, cameraView);
+            else if (ExplorerSmokeTest.IsRequested)
                 gameObject.AddComponent<ExplorerSmokeTest>().Initialize(world, explorer, cameraView);
+            else if (ExpeditionSoakTest.IsRequested)
+                gameObject.AddComponent<ExpeditionSoakTest>().Initialize(world, explorer, cameraView);
             else if (ExpeditionCapture.IsRequested)
                 gameObject.AddComponent<ExpeditionCapture>().Initialize(world, hud, cameraView);
         }

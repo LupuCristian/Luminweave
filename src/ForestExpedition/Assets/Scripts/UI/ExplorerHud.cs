@@ -40,7 +40,8 @@ namespace ForestExpedition.UI
                 startedAt = Time.unscaledTime;
                 recordedStart = true;
             }
-            if (explorer.IsPaused) DrawPause(width, height);
+            if (!explorer.Vitals.IsAlive) DrawDeath(width, height);
+            else if (explorer.IsPaused) DrawPause(width, height);
             else DrawInGame(width, height);
 
             GUI.color = previousColor;
@@ -53,14 +54,24 @@ namespace ForestExpedition.UI
             var center = new Vector2(width * 0.5f, height * 0.5f);
             Fill(new Rect(center.x - 1, center.y - 1, 2, 2), new Color(1, 1, 0.93f, 0.8f));
             if (!string.IsNullOrEmpty(explorer.InteractionPrompt))
-                GUI.Label(new Rect(center.x - 240, center.y + 25, 480, 30), "E  ·  " + explorer.InteractionPrompt, centered);
+                GUI.Label(new Rect(center.x - 280, center.y + 25, 560, 30), explorer.InteractionPrompt, centered);
+
+            var observed = explorer.ObservedEntity;
+            if (observed != null && observed.IsAlive)
+            {
+                GUI.Label(new Rect(center.x - 180, center.y - 61, 360, 25), observed.DisplayName, centered);
+                Fill(new Rect(center.x - 55, center.y - 32, 110, 3), new Color(0, 0, 0, 0.55f));
+                Fill(new Rect(center.x - 55, center.y - 32, 110 * observed.Health / observed.MaxHealth, 3), Accent);
+            }
+            DrawVitals(width, height);
 
             var introAge = Time.unscaledTime - startedAt;
             if (introAge < 18)
             {
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01((18 - introAge) / 3));
                 GUI.Label(new Rect(30, height - 49, width - 60, 25),
-                    "WASD  walk     SHIFT  run     SPACE  jump     CTRL  crouch     F  light     LMB  tap     RMB  inspect", small);
+                    explorer.IsSwimming ? "SPACE  surface     CTRL  dive     WASD + MOUSE  swim     Keep an eye on your breath."
+                    : "WASD  walk     SHIFT  run     SPACE  jump     CTRL  crouch     E  grab     1 / 2  stick / rifle     F  light", small);
                 GUI.color = Color.white;
             }
             else GUI.Label(new Rect(30, height - 46, 200, 22), "ESC  ·  take a breath", small);
@@ -76,7 +87,7 @@ namespace ForestExpedition.UI
             GUI.Label(new Rect(left, top, panelWidth, 26), "A   W A L K   B E Y O N D   T H E   P A T H", eyebrow);
             GUI.Label(new Rect(left - 3, top + 34, panelWidth, 138), "FOREST\nEXPEDITION", title);
             GUI.Label(new Rect(left, top + 189, panelWidth, 58),
-                explorer.HasStarted ? "The forest can wait.\nContinue when you’re ready." : "Follow the water. Take the long way.\nThere’s no hurry here.", body);
+                explorer.HasStarted ? "The forest is still listening.\nContinue when you’re ready." : "Dusk is settling. Rain is coming.\nFollow the river. Watch what moves.", body);
 
             var buttonRect = new Rect(left, top + 273, Mathf.Min(270, panelWidth), 49);
             Fill(buttonRect, new Color(0.13f, 0.19f, 0.135f, 0.88f));
@@ -89,12 +100,45 @@ namespace ForestExpedition.UI
             {
                 GUI.Label(new Rect(controlsLeft, controlsTop, 290, 24), "F I E L D   N O T E S", eyebrow);
                 GUI.Label(new Rect(controlsLeft, controlsTop + 40, 290, 190),
-                    "WASD     Walk      SHIFT     Run\nSPACE     Jump      CTRL     Crouch\n\nLEFT MOUSE     Tap with your stick\nRIGHT MOUSE     Raise and inspect\nE     Interact      F     Flashlight\nESC     Pause", small);
+                    "WASD  Walk     SHIFT  Run     SPACE  Jump\nCTRL  Crouch / dive     SPACE  Swim up\n1  Stick     2  Rifle     R  Reload\nLEFT MOUSE  Strike / fire / throw\nRIGHT MOUSE  Inspect / aim\nE  Pick up / drop     F  Flashlight\nESC  Pause", small);
             }
             else GUI.Label(new Rect(controlsLeft, controlsTop, panelWidth, 110),
-                "WASD  walk  ·  SHIFT  run  ·  SPACE  jump\nCTRL  crouch  ·  F  flashlight\nLMB  tap  ·  RMB  inspect  ·  E  interact\nESC  pause", small);
+                "WASD  walk  ·  SHIFT  run  ·  SPACE  jump / ascend\nCTRL  crouch / dive  ·  F  light  ·  E  grab / drop\n1 / 2  stick / rifle  ·  LMB  use  ·  RMB  aim\nR  reload  ·  ESC  pause", small);
 
             GUI.Label(new Rect(left, height - 46, 330, 22), "HEADPHONES RECOMMENDED", small);
+        }
+
+        private void DrawVitals(float width, float height)
+        {
+            var y = height - 95;
+            DrawBar(30, y, "HEALTH", explorer.Vitals.Health, new Color(0.75f, 0.78f, 0.65f));
+            if (explorer.Vitals.Stamina < 0.99f)
+                DrawBar(220, y, explorer.Vitals.IsExhausted ? "CATCH YOUR BREATH" : "STAMINA", explorer.Vitals.Stamina, new Color(0.79f, 0.69f, 0.39f));
+            if (explorer.IsUnderwater || explorer.Vitals.Breath < 0.98f)
+                DrawBar(width * 0.5f - 80, height - 130, "BREATH", explorer.Vitals.Breath,
+                    explorer.Vitals.Breath < 0.25f ? new Color(0.89f, 0.4f, 0.27f) : new Color(0.48f, 0.78f, 0.8f));
+            if (explorer.RifleSelected && explorer.Carrying == null)
+            {
+                var weapon = explorer.Rifle;
+                GUI.Label(new Rect(width - 250, height - 104, 220, 27),
+                    weapon.IsReloading ? "RELOADING…" : weapon.Ammunition + " / " + weapon.Reserve + "    ·    FIELD RIFLE", small);
+                if (explorer.IsUnderwater) GUI.Label(new Rect(width - 250, height - 78, 220, 25), "Surface before firing", small);
+                else if (weapon.Ammunition == 0) GUI.Label(new Rect(width - 250, height - 78, 220, 25), "R  reload", small);
+            }
+        }
+
+        private void DrawBar(float x, float y, string label, float value, Color color)
+        {
+            GUI.Label(new Rect(x, y - 20, 175, 19), label, small);
+            Fill(new Rect(x, y, 158, 4), new Color(0, 0, 0, 0.5f));
+            Fill(new Rect(x, y, 158 * Mathf.Clamp01(value), 4), color);
+        }
+
+        private void DrawDeath(float width, float height)
+        {
+            Fill(new Rect(0, 0, width, height), new Color(0.025f, 0.015f, 0.015f, 0.72f));
+            GUI.Label(new Rect(width * 0.5f - 250, height * 0.5f - 45, 500, 40), "THE FOREST GOES QUIET", centered);
+            GUI.Label(new Rect(width * 0.5f - 250, height * 0.5f + 15, 500, 40), "ENTER  ·  return to your last safe ground", centered);
         }
 
         private void EnsureStyles()

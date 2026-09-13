@@ -10,6 +10,24 @@ namespace ForestExpedition.World
     {
         private readonly Dictionary<Vector2Int, TerrainChunk> chunks = new Dictionary<Vector2Int, TerrainChunk>();
         private readonly Queue<Vector2Int> pending = new Queue<Vector2Int>();
+        private readonly List<Rigidbody> chunkBodies = new List<Rigidbody>();
+        private readonly List<BodyState> rebaseBodies = new List<BodyState>();
+
+        private readonly struct BodyState
+        {
+            public readonly Rigidbody Body;
+            public readonly Vector3 Position, Velocity, AngularVelocity;
+            public readonly bool Sleeping;
+
+            public BodyState(Rigidbody body)
+            {
+                Body = body;
+                Position = body.position;
+                Velocity = body.linearVelocity;
+                AngularVelocity = body.angularVelocity;
+                Sleeping = body.IsSleeping();
+            }
+        }
         private WorldSettings settings;
         private ForestAssets assets;
         private Transform viewer;
@@ -144,9 +162,32 @@ namespace ForestExpedition.World
             if (active) controller.enabled = false;
             viewer.position -= shift;
             if (active) controller.enabled = true;
+            // Falling trees are simulated rigidbodies parented under their owning terrain tile.
+            // Snapshot their physics pose before translating parents, then teleport physics once.
+            rebaseBodies.Clear();
+            foreach (TerrainChunk chunk in chunks.Values)
+            {
+                chunk.GetComponentsInChildren(true, chunkBodies);
+                foreach (Rigidbody body in chunkBodies) rebaseBodies.Add(new BodyState(body));
+            }
             foreach (TerrainChunk chunk in chunks.Values) chunk.transform.position -= shift;
+            foreach (BodyState state in rebaseBodies)
+            {
+                if (state.Body == null) continue;
+                state.Body.position = state.Position - shift;
+                if (!state.Body.isKinematic)
+                {
+                    state.Body.linearVelocity = state.Velocity;
+                    state.Body.angularVelocity = state.AngularVelocity;
+                    if (state.Sleeping) state.Body.Sleep();
+                }
+            }
+            rebaseBodies.Clear();
+            chunkBodies.Clear();
             Physics.SyncTransforms();
             OriginShifted?.Invoke(shift);
+            // Subscribers shift loose props and wildlife outside the terrain hierarchy.
+            Physics.SyncTransforms();
         }
     }
 }

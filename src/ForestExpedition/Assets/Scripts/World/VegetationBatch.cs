@@ -16,6 +16,8 @@ namespace ForestExpedition.World
             public Matrix4x4[] World;
             public Matrix4x4[] Visible;
             public bool CastShadows;
+            public Vector2[] Bend;
+            public Vector3[] Roots;
         }
 
         private readonly List<Group> groups = new List<Group>();
@@ -26,6 +28,10 @@ namespace ForestExpedition.World
         private float minimumDistance;
         private bool cullInstances;
         private float swayDegrees;
+        private readonly HashSet<Vector3> removedRoots = new HashSet<Vector3>();
+
+        public void RemoveAt(Vector3 localRoot) { removedRoots.Add(localRoot); }
+        public bool IsRemoved(Vector3 localRoot) { return removedRoots.Contains(localRoot); }
 
         public void Initialize(Camera camera, float distance, float boundsExtent, float minimum = 0,
             bool cullIndividualInstances = false, float windSwayDegrees = 0)
@@ -57,10 +63,13 @@ namespace ForestExpedition.World
                     {
                         int count = Mathf.Min(1000, placements.Count - offset);
                         var local = new Matrix4x4[count];
+                        var roots = new Vector3[count];
                         for (int i = 0; i < count; i++) local[i] = placements[offset + i] * part;
+                        for (int i = 0; i < count; i++) roots[i] = placements[offset + i].GetColumn(3);
                         groups.Add(new Group { Mesh = filter.sharedMesh, Submesh = submesh, Material = material,
                             Local = local, World = new Matrix4x4[count],
-                            Visible = cullInstances ? new Matrix4x4[count] : null, CastShadows = shadows });
+                            Visible = cullInstances ? new Matrix4x4[count] : null, CastShadows = shadows, Roots = roots });
+                        if (cullInstances && swayDegrees > 0) groups[groups.Count - 1].Bend = new Vector2[count];
                     }
                 }
             }
@@ -73,7 +82,7 @@ namespace ForestExpedition.World
             Vector3 flat = view.transform.position - center;
             flat.y = 0;
             float maximumCenterDistance = drawDistance + (cullInstances ? extent * 0.7072f : 0);
-            if (flat.sqrMagnitude > maximumCenterDistance * maximumCenterDistance || flat.sqrMagnitude < minimumDistance * minimumDistance) return;
+            if (flat.sqrMagnitude > maximumCenterDistance * maximumCenterDistance || (!cullInstances && flat.sqrMagnitude < minimumDistance * minimumDistance)) return;
             if (lastPosition != transform.position)
             {
                 Matrix4x4 basis = transform.localToWorldMatrix;
@@ -92,13 +101,23 @@ namespace ForestExpedition.World
                     Vector3 eye = view.transform.position;
                     for (int i = 0; i < group.World.Length; i++)
                     {
+                        if (removedRoots.Count > 0 && removedRoots.Contains(group.Roots[i])) continue;
                         Matrix4x4 matrix = group.World[i];
                         float dx = matrix.m03 - eye.x, dz = matrix.m23 - eye.z;
-                        if (dx * dx + dz * dz > drawDistance * drawDistance) continue;
+                        float distanceSquared = dx * dx + dz * dz;
+                        if (distanceSquared > drawDistance * drawDistance || distanceSquared < minimumDistance * minimumDistance) continue;
                         if (swayDegrees > 0)
                         {
                             float sway = Mathf.Sin(Time.time * 1.3f + group.Local[i].m03 * 0.21f + group.Local[i].m23 * 0.17f) * swayDegrees;
-                            matrix *= Matrix4x4.Rotate(Quaternion.Euler(sway, 0, sway * 0.6f));
+                            Vector2 bend = Vector2.zero;
+                            // Ground plants yield under the explorer and recover gradually after contact.
+                            if (swayDegrees > 0.5f && distanceSquared < 1.7f * 1.7f && eye.y - matrix.m13 < 2.4f)
+                            {
+                                float amount = (1 - Mathf.Sqrt(distanceSquared) / 1.7f) * 48;
+                                bend = new Vector2(dz, -dx).normalized * amount;
+                            }
+                            group.Bend[i] = Vector2.Lerp(group.Bend[i], bend, 1 - Mathf.Exp(-Time.deltaTime * 7));
+                            matrix *= Matrix4x4.Rotate(Quaternion.Euler(sway + group.Bend[i].x, 0, sway * 0.6f + group.Bend[i].y));
                         }
                         group.Visible[count++] = matrix;
                     }

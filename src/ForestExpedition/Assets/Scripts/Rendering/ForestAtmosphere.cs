@@ -27,6 +27,7 @@ namespace ForestExpedition.Rendering
         {
             ConfigureCamera(camera, viewer);
             CreateSun();
+            CreateCloudFill();
             CreateEnvironment();
             CreateWater();
         }
@@ -67,25 +68,43 @@ namespace ForestExpedition.Rendering
 
         private void CreateSun()
         {
-            var sunObject = new GameObject("Morning sunlight");
+            var sunObject = new GameObject("Last light through rain clouds");
             sunObject.transform.SetParent(transform, false);
             sunObject.transform.rotation = Quaternion.Euler(
-                RenderingArgument("--sun-elevation", 48f, 10f, 85f),
+                RenderingArgument("--sun-elevation", 15f, 3f, 85f),
                 RenderingArgument("--sun-azimuth", -42f, -180f, 180f), 0f);
             var sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = Color.white;
             sun.useColorTemperature = true;
-            sun.colorTemperature = 6250f;
-            sun.intensity = 35000f;
+            sun.colorTemperature = 4550f;
+            sun.intensity = 6200f;
             sun.shadows = LightShadows.Soft;
             var additional = sunObject.AddComponent<HDAdditionalLightData>();
-            additional.angularDiameter = 0.8f;
-            additional.volumetricDimmer = 0.65f;
+            additional.angularDiameter = 1.2f;
+            additional.volumetricDimmer = 0.45f;
             // HDRP owns these biases; native Light shadowBias does not configure its shadow maps.
             additional.normalBias = 0.75f;
             additional.slopeBias = 0.5f;
             RenderSettings.sun = sun;
+        }
+
+        private void CreateCloudFill()
+        {
+            // A soft diffuse sky fill keeps wet materials readable under the dense canopy.
+            // It has no visible solar disk, specular highlight, shadow map or volumetric beam.
+            var node = new GameObject("Cool light scattered by rain clouds");
+            node.transform.SetParent(transform, false);
+            node.transform.rotation = Quaternion.Euler(66, 138, 0);
+            var fill = node.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.63f, 0.79f, 1f);
+            fill.intensity = RenderingArgument("--sky-fill", 800f, 0f, 3000f);
+            fill.shadows = LightShadows.None;
+            var additional = node.AddComponent<HDAdditionalLightData>();
+            additional.interactsWithSky = false;
+            additional.affectSpecular = false;
+            additional.volumetricDimmer = 0;
         }
 
         private void CreateEnvironment()
@@ -94,7 +113,7 @@ namespace ForestExpedition.Rendering
             volume.isGlobal = true;
             volume.priority = 10f;
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            profile.name = "Forest morning environment";
+            profile.name = "Rain at the edge of dusk";
             volume.sharedProfile = profile;
 
             var environment = profile.Add<VisualEnvironment>(true);
@@ -111,34 +130,37 @@ namespace ForestExpedition.Rendering
                 clouds.enable.Override(true);
                 clouds.cloudControl.Override(VolumetricClouds.CloudControl.Simple);
                 clouds.cloudSimpleMode.Override(VolumetricClouds.CloudSimpleMode.Quality);
-                clouds.cloudPreset = VolumetricClouds.CloudPresets.Sparse;
-                clouds.bottomAltitude.Override(1600f);
-                clouds.altitudeRange.Override(1400f);
+                clouds.cloudPreset = VolumetricClouds.CloudPresets.Cloudy;
+                clouds.bottomAltitude.Override(950f);
+                clouds.altitudeRange.Override(1800f);
+                clouds.densityMultiplier.Override(0.52f);
+                clouds.shadows.Override(true);
             }
 
             var exposure = profile.Add<Exposure>(true);
             exposure.mode.Override(ExposureMode.Fixed);
-            exposure.fixedExposure.Override(RenderingArgument("--exposure", 11.6f, 8f, 16f));
+            exposure.fixedExposure.Override(RenderingArgument("--exposure", 8.2f, 7f, 16f));
 
             profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
             var color = profile.Add<ColorAdjustments>(true);
-            color.contrast.Override(1f);
-            color.saturation.Override(3f);
+            color.contrast.Override(5f);
+            color.saturation.Override(-9f);
+            color.colorFilter.Override(new Color(0.88f, 0.95f, 1f));
 
             var indirect = profile.Add<IndirectLightingController>(true);
-            indirect.indirectDiffuseLightingMultiplier.Override(1.35f);
-            indirect.reflectionLightingMultiplier.Override(1.1f);
+            indirect.indirectDiffuseLightingMultiplier.Override(RenderingArgument("--ambient-light", 2f, 0f, 8f));
+            indirect.reflectionLightingMultiplier.Override(1.15f);
 
             var fog = profile.Add<Fog>(true);
             fog.enabled.Override(true);
             fog.enableVolumetricFog.Override(true);
             fog.colorMode.Override(FogColorMode.SkyColor);
-            fog.albedo.Override(new Color(0.88f, 0.94f, 0.96f));
+            fog.albedo.Override(new Color(0.64f, 0.75f, 0.8f));
             // The terrain rises above sea level; keep mist around the canopy as well as the river.
-            fog.meanFreePath.Override(RenderingArgument("--mist-distance", 130f, 30f, 400f));
+            fog.meanFreePath.Override(RenderingArgument("--mist-distance", 105f, 30f, 400f));
             fog.baseHeight.Override(6f);
-            fog.maximumHeight.Override(60f);
-            fog.anisotropy.Override(0.25f);
+            fog.maximumHeight.Override(42f);
+            fog.anisotropy.Override(0.3f);
             fog.depthExtent.Override(320f);
             fog.maxFogDistance.Override(550f);
 
@@ -160,7 +182,7 @@ namespace ForestExpedition.Rendering
             water.triangleSize.Override(40f);
 
             profile.Add<Bloom>(true).intensity.Override(0.06f);
-            profile.Add<Vignette>(true).intensity.Override(0.04f);
+            profile.Add<Vignette>(true).intensity.Override(0.12f);
         }
 
         private void CreateWater()
@@ -181,17 +203,25 @@ namespace ForestExpedition.Rendering
             water.ripplesWindSpeed = RenderingArgument("--water-wind", 8f, 0f, 30f);
             water.ripplesOrientationValue = 35f;
             water.timeMultiplier = 0.65f;
-            water.refractionColor = new Color(0.24f, 0.5f, 0.4f);
-            water.scatteringColor = new Color(0.1f, 0.29f, 0.23f);
-            water.absorptionDistance = 4.5f;
+            water.refractionColor = new Color(0.3f, 0.61f, 0.51f);
+            water.scatteringColor = new Color(0.055f, 0.18f, 0.16f);
+            water.absorptionDistance = 8f;
             water.maxRefractionDistance = 0.65f;
             water.startSmoothness = 0.95f;
             water.endSmoothness = 0.9f;
             water.caustics = true;
-            water.causticsIntensity = 0.15f;
+            water.causticsIntensity = 0.32f;
+            water.causticsDirectionalShadow = true;
             water.foam = false;
             water.tessellation = false;
             water.scriptInteractions = false;
+            // HDRP's waterline, extinction and underside refraction follow the displaced surface.
+            // The original prototype left this disabled, so looking underwater still rendered air.
+            water.underWater = true;
+            water.underWaterRefraction = true;
+            water.volumeDepth = 30f;
+            water.volumeHeight = 0.4f;
+            water.absorptionDistanceMultiplier = 1.5f;
         }
 
         private void OnDestroy()

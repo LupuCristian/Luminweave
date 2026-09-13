@@ -137,6 +137,16 @@ namespace ForestExpedition.World
             }
         }
 
+        public void PlayFootstep(Vector3 point, bool inWater)
+        {
+            if (!inWater || !initialized) return;
+            point.y = WorldSampler.WaterLevel + 0.035f;
+            var ripple = ripples[rippleCursor++ % ripples.Length];
+            ripple.Age = 0;
+            ripple.Delay = 0;
+            ripple.Line.transform.position = point;
+        }
+
         private void Update()
         {
             if (!initialized) return;

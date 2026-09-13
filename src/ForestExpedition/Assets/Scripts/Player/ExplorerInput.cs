@@ -8,8 +8,44 @@ namespace ForestExpedition.Player
     /// <summary>Keeps device access outside the movement and interaction rules.</summary>
     internal static class ExplorerInput
     {
+        private static bool diagnostic;
+        private static Vector2 diagnosticMovement, diagnosticLook;
+        private static bool diagnosticSprint, diagnosticDescend, diagnosticAscend, diagnosticJump;
+        public static Vector2 Movement => diagnostic ? diagnosticMovement : RawMovement;
+        public static Vector2 Look => diagnostic ? diagnosticLook : RawLook;
+        public static bool Sprint => diagnostic ? diagnosticSprint : RawSprint;
+        public static bool Crouch => diagnostic ? diagnosticDescend : RawCrouch;
+        public static bool Jump => diagnostic ? diagnosticJump : RawJump;
+        public static bool Ascend => diagnostic ? diagnosticAscend : RawAscend;
+        public static bool Reload => !diagnostic && RawReload;
+        public static bool SelectStick => !diagnostic && RawSelectStick;
+        public static bool SelectRifle => !diagnostic && RawSelectRifle;
+        public static bool FireHeld => !diagnostic && RawFireHeld;
+        public static bool Confirm => !diagnostic && RawConfirm;
+        public static bool Flashlight => !diagnostic && RawFlashlight;
+        public static bool Interact => !diagnostic && RawInteract;
+        public static bool Swing => !diagnostic && RawSwing;
+        public static bool Inspect => !diagnostic && RawInspect;
+
+        public static void SetDiagnosticInput(Vector2 movement, Vector2 look, bool sprint, bool descend, bool ascend)
+        {
+            diagnostic = true;
+            diagnosticMovement = Vector2.ClampMagnitude(movement, 1);
+            diagnosticLook = look;
+            diagnosticSprint = sprint;
+            diagnosticDescend = descend;
+            diagnosticJump = ascend && !diagnosticAscend;
+            diagnosticAscend = ascend;
+        }
+
+        public static void ClearDiagnosticInput()
+        {
+            diagnostic = diagnosticAscend = diagnosticJump = false;
+            diagnosticMovement = diagnosticLook = Vector2.zero;
+        }
+
 #if ENABLE_INPUT_SYSTEM
-        public static Vector2 Movement
+        private static Vector2 RawMovement
         {
             get
             {
@@ -21,31 +57,41 @@ namespace ForestExpedition.Player
             }
         }
 
-        public static Vector2 Look => Mouse.current?.delta.ReadValue() ?? Vector2.zero;
-        public static bool Sprint => Keyboard.current?.leftShiftKey.isPressed ?? false;
-        public static bool Crouch => (Keyboard.current?.leftCtrlKey.isPressed ?? false)
+        private static Vector2 RawLook => Mouse.current?.delta.ReadValue() ?? Vector2.zero;
+        private static bool RawSprint => Keyboard.current?.leftShiftKey.isPressed ?? false;
+        private static bool RawCrouch => (Keyboard.current?.leftCtrlKey.isPressed ?? false)
             || (Keyboard.current?.cKey.isPressed ?? false);
-        public static bool Jump => Keyboard.current?.spaceKey.wasPressedThisFrame ?? false;
+        private static bool RawJump => Keyboard.current?.spaceKey.wasPressedThisFrame ?? false;
+        private static bool RawAscend => Keyboard.current?.spaceKey.isPressed ?? false;
+        private static bool RawReload => Keyboard.current?.rKey.wasPressedThisFrame ?? false;
+        private static bool RawSelectStick => Keyboard.current?.digit1Key.wasPressedThisFrame ?? false;
+        private static bool RawSelectRifle => Keyboard.current?.digit2Key.wasPressedThisFrame ?? false;
+        private static bool RawFireHeld => Mouse.current?.leftButton.isPressed ?? false;
         public static bool Pause => Keyboard.current?.escapeKey.wasPressedThisFrame ?? false;
-        public static bool Confirm => Keyboard.current?.enterKey.wasPressedThisFrame ?? false;
-        public static bool Flashlight => Keyboard.current?.fKey.wasPressedThisFrame ?? false;
-        public static bool Interact => Keyboard.current?.eKey.wasPressedThisFrame ?? false;
-        public static bool Swing => Mouse.current?.leftButton.wasPressedThisFrame ?? false;
-        public static bool Inspect => Mouse.current?.rightButton.isPressed ?? false;
+        private static bool RawConfirm => Keyboard.current?.enterKey.wasPressedThisFrame ?? false;
+        private static bool RawFlashlight => Keyboard.current?.fKey.wasPressedThisFrame ?? false;
+        private static bool RawInteract => Keyboard.current?.eKey.wasPressedThisFrame ?? false;
+        private static bool RawSwing => Mouse.current?.leftButton.wasPressedThisFrame ?? false;
+        private static bool RawInspect => Mouse.current?.rightButton.isPressed ?? false;
 #else
-        public static Vector2 Movement => Vector2.ClampMagnitude(new Vector2(
+        private static Vector2 RawMovement => Vector2.ClampMagnitude(new Vector2(
             (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
             (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0)), 1);
-        public static Vector2 Look => new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 12;
-        public static bool Sprint => Input.GetKey(KeyCode.LeftShift);
-        public static bool Crouch => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
-        public static bool Jump => Input.GetKeyDown(KeyCode.Space);
+        private static Vector2 RawLook => new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 12;
+        private static bool RawSprint => Input.GetKey(KeyCode.LeftShift);
+        private static bool RawCrouch => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        private static bool RawJump => Input.GetKeyDown(KeyCode.Space);
+        private static bool RawAscend => Input.GetKey(KeyCode.Space);
+        private static bool RawReload => Input.GetKeyDown(KeyCode.R);
+        private static bool RawSelectStick => Input.GetKeyDown(KeyCode.Alpha1);
+        private static bool RawSelectRifle => Input.GetKeyDown(KeyCode.Alpha2);
+        private static bool RawFireHeld => Input.GetMouseButton(0);
         public static bool Pause => Input.GetKeyDown(KeyCode.Escape);
-        public static bool Confirm => Input.GetKeyDown(KeyCode.Return);
-        public static bool Flashlight => Input.GetKeyDown(KeyCode.F);
-        public static bool Interact => Input.GetKeyDown(KeyCode.E);
-        public static bool Swing => Input.GetMouseButtonDown(0);
-        public static bool Inspect => Input.GetMouseButton(1);
+        private static bool RawConfirm => Input.GetKeyDown(KeyCode.Return);
+        private static bool RawFlashlight => Input.GetKeyDown(KeyCode.F);
+        private static bool RawInteract => Input.GetKeyDown(KeyCode.E);
+        private static bool RawSwing => Input.GetMouseButtonDown(0);
+        private static bool RawInspect => Input.GetMouseButton(1);
 #endif
     }
 }

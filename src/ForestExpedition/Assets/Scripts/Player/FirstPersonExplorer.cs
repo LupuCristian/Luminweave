@@ -12,6 +12,7 @@ namespace ForestExpedition.Player
         private const float Gravity = -24f;
         private const float InteractionDistance = 3f;
         private const float JumpGracePeriod = 0.12f;
+        private const float EyeForwardOffset = 0.16f;
 
         [SerializeField, Range(0.02f, 0.5f)] private float mouseSensitivity = 0.105f;
         [SerializeField, Min(0.5f)] private float walkingSpeed = 3.05f;
@@ -22,6 +23,9 @@ namespace ForestExpedition.Player
         private Camera view;
         private WalkingStick stick;
         private ExplorerFootsteps footsteps;
+        private ExplorerGrabber grabber;
+        private ExplorerBody body;
+        private RifleWeapon rifle;
         private Light flashlight;
         private Vector3 planarVelocity;
         private float verticalVelocity;
@@ -37,9 +41,17 @@ namespace ForestExpedition.Player
         private bool isSprinting;
         private bool isInWater;
         private bool skipLookFrame;
+        private bool diving;
+        private bool rifleSelected;
+        private Vector3 safePosition;
+        private float safePositionAge;
+        private float footstepDistance;
 
         public event Action<Vector3, Vector3> Impact;
         public event Action<bool> PauseChanged;
+        public event Action<Vector3, bool> Footstep;
+        public event Action<Vector3, float> NoiseEmitted;
+        public event Action<Vector3> Respawning;
         public Func<Vector3, bool> IsWaterAtPosition { get; set; }
         public float WaterSurfaceLevel { get; set; }
         public bool IsPaused { get; private set; } = true;
@@ -49,11 +61,18 @@ namespace ForestExpedition.Player
         public bool IsInspecting { get; private set; }
         public bool IsInWater => isInWater;
         public bool IsSwimming { get; private set; }
+        public bool IsUnderwater => isInWater && view != null && view.transform.position.y < WaterSurfaceLevel - 0.08f;
+        public bool IsSprinting => isSprinting;
+        public bool RifleSelected => rifleSelected;
+        public RifleWeapon Rifle => rifle;
+        public ExplorerVitals Vitals { get; } = new ExplorerVitals();
+        public CarryableProp Carrying => grabber != null ? grabber.Held : null;
+        public World.LivingEntity ObservedEntity { get; private set; }
         public float WorldSpeed { get; private set; }
         public string InteractionPrompt { get; private set; } = string.Empty;
         public Light Flashlight => flashlight;
 
-        public void Initialize(Camera camera, Transform stickVisual = null)
+        public void Initialize(Camera camera, Transform stickVisual = null, Transform bodyVisual = null, Transform rifleVisual = null)
         {
             if (initialized) throw new InvalidOperationException("The explorer has already been initialized.");
             if (camera == null) throw new ArgumentNullException(nameof(camera));
@@ -70,7 +89,7 @@ namespace ForestExpedition.Player
 
             view = camera;
             view.transform.SetParent(transform, false);
-            view.transform.localPosition = Vector3.up * cameraHeight;
+            view.transform.localPosition = new Vector3(0, cameraHeight, EyeForwardOffset);
             view.nearClipPlane = 0.055f;
             baseFieldOfView = view.fieldOfView;
             pitch = Mathf.DeltaAngle(0, view.transform.localEulerAngles.x);
@@ -81,6 +100,17 @@ namespace ForestExpedition.Player
             stickAnchor.transform.SetParent(view.transform, false);
             stick = stickAnchor.AddComponent<WalkingStick>();
             stick.Initialize(stickVisual);
+
+            grabber = gameObject.AddComponent<ExplorerGrabber>();
+            grabber.Initialize(this, view, motor);
+            var rifleAnchor = new GameObject("Field rifle anchor");
+            rifleAnchor.transform.SetParent(view.transform, false);
+            rifle = rifleAnchor.AddComponent<RifleWeapon>();
+            rifle.Initialize(this, view, rifleVisual);
+            rifle.SetVisible(false);
+            body = gameObject.AddComponent<ExplorerBody>();
+            body.Initialize(this, view, bodyVisual, stick, rifle);
+            safePosition = transform.position;
 
             var footfallObject = new GameObject("Footfalls");
             footfallObject.transform.SetParent(transform, false);
@@ -117,6 +147,11 @@ namespace ForestExpedition.Player
                 if (ExplorerInput.Confirm) SetPaused(false);
                 return;
             }
+            if (!Vitals.IsAlive)
+            {
+                if (ExplorerInput.Confirm) Respawn();
+                return;
+            }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 SetPaused(true);
@@ -134,11 +169,29 @@ namespace ForestExpedition.Player
 
             UpdateMovement(deltaTime);
             UpdateCamera(deltaTime);
+            Vitals.Tick(deltaTime, isSprinting && WorldSpeed > 1.5f, IsUnderwater, IsSwimming);
+            if (!Vitals.IsAlive) { grabber.Release(false); return; }
             if (ExplorerInput.Flashlight) flashlight.enabled = !flashlight.enabled;
             IsInspecting = ExplorerInput.Inspect;
-            if (ExplorerInput.Swing) SwingStick();
-            if (stick.Tick(deltaTime, IsInspecting, gaitPhase, Mathf.Clamp01(WorldSpeed / walkingSpeed), look)) Interact();
-            if (ExplorerInput.Interact) Interact();
+            if (ExplorerInput.SelectStick) SelectWeapon(false);
+            if (ExplorerInput.SelectRifle) SelectWeapon(true);
+            if (Carrying != null)
+            {
+                if (ExplorerInput.Swing) grabber.Release(true);
+                else if (ExplorerInput.Interact) grabber.Release(false);
+            }
+            else
+            {
+                if (rifleSelected) rifle.Tick(deltaTime, IsInspecting, ExplorerInput.FireHeld, ExplorerInput.Reload, gaitPhase, WorldSpeed);
+                else
+                {
+                    if (ExplorerInput.Swing) SwingStick();
+                    if (stick.Tick(deltaTime, IsInspecting, gaitPhase, Mathf.Clamp01(WorldSpeed / walkingSpeed), look)) Strike();
+                }
+                if (ExplorerInput.Interact) UseTarget();
+            }
+            stick.gameObject.SetActive(Carrying == null && !rifleSelected);
+            rifle.SetVisible(Carrying == null && rifleSelected);
             UpdateInteractionPrompt();
         }
 
@@ -148,30 +201,30 @@ namespace ForestExpedition.Player
             if (isGrounded)
             {
                 lastGroundedTime = Time.time;
-                if (verticalVelocity < 0) verticalVelocity = -2.5f;
+                if (verticalVelocity < 0 && !IsSwimming) verticalVelocity = -2.5f;
             }
             if (ExplorerInput.Jump) lastJumpTime = Time.time;
 
             isInWater = IsWaterAtPosition?.Invoke(transform.position) ?? false;
-            IsCrouching = ExplorerInput.Crouch || (IsCrouching && !CanStand());
+            IsCrouching = (!isInWater && ExplorerInput.Crouch) || (IsCrouching && !CanStand());
             // Preserve headroom and the waterline while the actual eye height changes.
             // At standing eye height this remains exactly 0.9 m below the surface.
             var floatingHeight = WaterSurfaceLevel - 0.9f + (StandingHeight - 0.16f - cameraHeight);
-            IsSwimming = isInWater && transform.position.y < floatingHeight + 0.15f
+            IsSwimming = isInWater && transform.position.y < floatingHeight + 0.25f
                 && (!isGrounded || transform.position.y < floatingHeight - 0.05f);
             var targetHeight = IsCrouching ? CrouchingHeight : StandingHeight;
             motor.height = Mathf.MoveTowards(motor.height, targetHeight, deltaTime * 5);
             motor.center = Vector3.up * (motor.height * 0.5f);
 
             var input = ExplorerInput.Movement;
-            isSprinting = ExplorerInput.Sprint && !IsCrouching && input.y > 0.1f;
+            isSprinting = ExplorerInput.Sprint && !IsCrouching && input.y > 0.1f && Vitals.CanSprint;
             var speed = IsCrouching ? 1.5f : isSprinting ? sprintingSpeed : walkingSpeed;
             if (isInWater) speed *= 0.72f;
             var desired = (transform.right * input.x + transform.forward * input.y) * speed;
             planarVelocity = Vector3.MoveTowards(planarVelocity, desired, (isGrounded ? 22 : 7) * deltaTime);
 
             // Follow descending ground instead of repeatedly leaving it at running speed.
-            if (isGrounded && verticalVelocity <= 0
+            if (isGrounded && !IsSwimming && verticalVelocity <= 0
                 && Physics.SphereCast(transform.position + Vector3.up * 0.38f, motor.radius * 0.8f,
                     Vector3.down, out var ground, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 && ground.normal.y > 0.55f)
@@ -190,26 +243,41 @@ namespace ForestExpedition.Player
 
             if (IsSwimming)
             {
-                var buoyantVelocity = Mathf.Clamp((floatingHeight - transform.position.y) * 7, -1.2f, 2.8f);
-                verticalVelocity = Mathf.Lerp(Mathf.Clamp(verticalVelocity, -1.2f, 3), buoyantVelocity,
-                    1 - Mathf.Exp(-deltaTime * 8));
-                if (ExplorerInput.Jump)
-                {
-                    verticalVelocity = 2.6f;
-                    lastJumpTime = float.NegativeInfinity;
-                }
+                var verticalInput = (ExplorerInput.Ascend ? 1 : 0) - (ExplorerInput.Crouch ? 1 : 0);
+                if (ExplorerInput.Crouch || IsUnderwater) diving = true;
+                if (!ExplorerInput.Crouch && view.transform.position.y > WaterSurfaceLevel + 0.15f) diving = false;
+                var buoyantVelocity = diving
+                    ? verticalInput * 2.25f + view.transform.forward.y * input.y * speed * 0.7f + 0.22f
+                    : Mathf.Clamp((floatingHeight - transform.position.y) * 7, -1.2f, 2.8f) + Mathf.Max(0, verticalInput) * 2.2f;
+                verticalVelocity = Mathf.Lerp(Mathf.Clamp(verticalVelocity, -2.8f, 3), buoyantVelocity,
+                    1 - Mathf.Exp(-deltaTime * 6));
+                lastJumpTime = float.NegativeInfinity;
             }
-            else verticalVelocity = Mathf.Max(verticalVelocity + Gravity * deltaTime, -38);
+            else { diving = false; verticalVelocity = Mathf.Max(verticalVelocity + Gravity * deltaTime, -38); }
             var previous = transform.position;
+            var landingSpeed = -verticalVelocity;
+            var wasGrounded = isGrounded;
             var collision = motor.Move((planarVelocity + Vector3.up * verticalVelocity) * deltaTime);
             if ((collision & CollisionFlags.Above) != 0 && verticalVelocity > 0) verticalVelocity = 0;
             isGrounded = (collision & CollisionFlags.Below) != 0;
+            if (isGrounded && !wasGrounded && !isInWater) Vitals.ApplyLanding(landingSpeed);
             var displacement = transform.position - previous;
             displacement.y = 0;
             var distance = displacement.magnitude;
             WorldSpeed = distance / deltaTime;
             if (isGrounded) gaitPhase += distance * Mathf.PI / 1.65f;
             footsteps.Tick(distance, isGrounded, isSprinting, IsCrouching, isInWater);
+            footstepDistance += distance;
+            if ((isGrounded || IsSwimming) && footstepDistance > (IsSwimming ? 1.15f : 1.5f))
+            {
+                footstepDistance = 0;
+                Footstep?.Invoke(transform.position + transform.forward * 0.15f, isInWater);
+            }
+            if (isGrounded && !isInWater && Vitals.IsAlive)
+            {
+                safePositionAge += deltaTime;
+                if (safePositionAge > 2) { safePosition = transform.position; safePositionAge = 0; }
+            }
         }
 
         private bool CanStand()
@@ -232,8 +300,9 @@ namespace ForestExpedition.Player
             cameraHeight = Mathf.Lerp(cameraHeight, (IsCrouching ? CrouchingHeight : StandingHeight) - 0.16f,
                 1 - Mathf.Exp(-deltaTime * 13));
             var bob = isGrounded ? Mathf.Sin(gaitPhase * 2) * Mathf.Clamp01(WorldSpeed / walkingSpeed) * 0.012f : 0;
-            view.transform.localPosition = new Vector3(0, cameraHeight + bob, 0);
-            view.fieldOfView = Mathf.Lerp(view.fieldOfView, baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0),
+            view.transform.localPosition = new Vector3(0, cameraHeight + bob, EyeForwardOffset);
+            var fieldOfView = rifleSelected && ExplorerInput.Inspect && Carrying == null ? 48 : baseFieldOfView + (isSprinting && WorldSpeed > 2 ? 3 : 0);
+            view.fieldOfView = Mathf.Lerp(view.fieldOfView, fieldOfView,
                 1 - Mathf.Exp(-deltaTime * 5));
         }
 
@@ -256,16 +325,78 @@ namespace ForestExpedition.Player
 
         private void UpdateInteractionPrompt()
         {
-            InteractionPrompt = TryGetInteraction(out var hit, out var waterHit)
-                ? waterHit ? "Disturb the water" : hit.collider.GetComponentInParent<IInteractable>()?.InteractionPrompt ?? string.Empty
-                : string.Empty;
+            ObservedEntity = Physics.Raycast(view.transform.position, view.transform.forward, out var observed, 55,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                ? observed.collider.GetComponentInParent<World.LivingEntity>() : null;
+            if (Carrying != null) { InteractionPrompt = "E  drop " + Carrying.DisplayName.ToLowerInvariant() + "   ·   LEFT MOUSE  throw"; return; }
+            if (!TryGetInteraction(out var hit, out var waterHit)) { InteractionPrompt = string.Empty; return; }
+            if (waterHit) { InteractionPrompt = "E  disturb the water   ·   CTRL  dive"; return; }
+            var carryable = hit.collider.GetComponentInParent<CarryableProp>();
+            var interaction = hit.collider.GetComponentInParent<IInteractable>();
+            InteractionPrompt = carryable != null ? "E  pick up " + carryable.DisplayName.ToLowerInvariant()
+                : interaction != null ? "E  " + interaction.InteractionPrompt : string.Empty;
         }
 
-        private void Interact()
+        private void UseTarget()
         {
             if (!TryGetInteraction(out var hit, out var waterHit)) return;
+            if (!waterHit && grabber.TryGrab(hit.collider.GetComponentInParent<CarryableProp>())) return;
             if (!waterHit) hit.collider.GetComponentInParent<IInteractable>()?.Interact(hit.point, hit.normal);
             Impact?.Invoke(hit.point, hit.normal);
+        }
+
+        private void Strike()
+        {
+            if (!TryGetInteraction(out var hit, out var waterHit)) return;
+            if (!waterHit)
+            {
+                hit.collider.GetComponentInParent<IInteractable>()?.Interact(hit.point, hit.normal);
+                hit.collider.GetComponentInParent<World.LivingEntity>()?.ApplyDamage(12, hit.point, view.transform.forward);
+                if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
+                    hit.rigidbody.AddForceAtPosition((view.transform.forward + Vector3.up * 0.25f) * 5, hit.point, ForceMode.Impulse);
+            }
+            Impact?.Invoke(hit.point, hit.normal);
+        }
+
+        public void ReportImpact(Vector3 point, Vector3 normal) { Impact?.Invoke(point, normal); }
+        public void EmitNoise(float radius) { NoiseEmitted?.Invoke(transform.position, radius); }
+        public bool TryGrab(CarryableProp prop) => initialized && !IsPaused && grabber.TryGrab(prop);
+        public bool ReleaseCarried(bool throwForward) => initialized && grabber.Release(throwForward);
+
+        public void SelectWeapon(bool useRifle)
+        {
+            rifleSelected = useRifle;
+            if (Carrying != null) grabber.Release(false);
+            rifle.CancelReload();
+            rifle.SetVisible(useRifle);
+            stick.gameObject.SetActive(!useRifle);
+        }
+
+        public void ShiftOrigin(Vector3 shift) { safePosition -= shift; rifle.ShiftOrigin(shift); }
+
+        public void SetViewAngles(float heading, float inclination)
+        {
+            yaw = heading;
+            pitch = Mathf.Clamp(inclination, -84, 84);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        }
+
+        public void Respawn()
+        {
+            grabber.Release(false);
+            Vitals.Restore();
+            Respawning?.Invoke(safePosition);
+            Teleport(safePosition + Vector3.up * 0.15f);
+            SetPaused(false);
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var rigidbody = hit.rigidbody;
+            if (rigidbody == null || rigidbody.isKinematic || rigidbody.mass > 30 || hit.moveDirection.y < -0.45f) return;
+            var impulse = new Vector3(hit.moveDirection.x, 0.06f, hit.moveDirection.z) * Mathf.Min(WorldSpeed, 4.5f) * 0.55f;
+            rigidbody.AddForceAtPosition(impulse, hit.point, ForceMode.Impulse);
         }
 
         /// <summary>Starts the same cooldown-limited stick swing used by the primary action.</summary>

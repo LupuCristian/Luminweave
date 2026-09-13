@@ -14,9 +14,12 @@ namespace ForestExpedition.Diagnostics
         private sealed class Metrics
         {
             public int chunks, trees, width, height, sampledFrames;
+            public int fish, birds, deer, livingAnimals;
             public float averageFps;
             public string graphicsDevice;
-            public bool captureExists;
+            public string graphicsApi;
+            public bool captureExists, submerged;
+            public Vector3 cameraPosition;
         }
 
         private const int SampleFrames = 120;
@@ -50,8 +53,18 @@ namespace ForestExpedition.Diagnostics
             {
                 chunks = world.LoadedChunks, trees = world.TotalTreeCount, width = Screen.width, height = Screen.height,
                 sampledFrames = SampleFrames, averageFps = Mathf.Round(SampleFrames / frameTime * 10) / 10,
-                graphicsDevice = SystemInfo.graphicsDeviceName, captureExists = File.Exists(path)
+                graphicsDevice = SystemInfo.graphicsDeviceName, graphicsApi = SystemInfo.graphicsDeviceType.ToString(),
+                submerged = view.transform.position.y < WorldSampler.WaterLevel && world.HeightAt(view.transform.position) < WorldSampler.WaterLevel,
+                cameraPosition = view.transform.position, captureExists = File.Exists(path)
             };
+            var wildlife = FindFirstObjectByType<WildlifePopulation>();
+            if (wildlife != null)
+            {
+                metrics.fish = wildlife.FishCount;
+                metrics.birds = wildlife.BirdCount;
+                metrics.deer = wildlife.DeerCount;
+                metrics.livingAnimals = wildlife.LivingCount;
+            }
             string json = JsonUtility.ToJson(metrics, true);
             File.WriteAllText(Path.ChangeExtension(path, ".json"), json);
             Debug.Log("FOREST_CAPTURE " + path + " " + json);

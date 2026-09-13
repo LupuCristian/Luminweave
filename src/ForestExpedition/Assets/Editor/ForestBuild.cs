@@ -117,7 +117,7 @@ namespace ForestExpedition.Editor
         {
             PlayerSettings.companyName = "Forest Expedition";
             PlayerSettings.productName = "Forest Expedition";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = "0.2.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;
@@ -128,7 +128,9 @@ namespace ForestExpedition.Editor
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Low);
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
-                new[] { GraphicsDeviceType.Direct3D12, GraphicsDeviceType.Direct3D11 });
+                // The previous local player lost its D3D12 device (DXGI_ERROR_DEVICE_HUNG).
+                // HDRP supports the same rasterized features on D3D11; retain D3D12 for diagnostics.
+                new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 });
         }
     }
 }
