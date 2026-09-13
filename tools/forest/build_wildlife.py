@@ -72,20 +72,21 @@ def make_material(name, prefix, base, kind="cloth", roughness=.68):
     if kind == "trout":
         # Ring UV v=0 points to the animal's right; v=.25 is its dorsal ridge.
         dorsal = np.clip(np.sin(v * math.tau) * .5 + .5, 0, 1)
-        belly = np.array((.71, .71, .54)); back = np.array((.18, .24, .13))
+        belly = np.array((.40, .355, .205)); back = np.array((.052, .070, .027))
         color = belly[None, None, :] * (1-dorsal[:, :, None]) + back[None, None, :] * dorsal[:, :, None]
-        scales_x = u * 74 + np.floor(v * 35) % 2 * .5
-        scales_y = (v * 35) % 1
+        scales_x = u * 156 + np.floor(v * 70) % 2 * .5
+        scales_y = (v * 70) % 1
         scales = np.exp(-(((scales_x % 1)-.5)**2 * 30 + (scales_y-.15)**2*100))
-        color += scales[:, :, None] * .027
-        height = scales * .028 + noise * .008
-        for _ in range(155):
+        color += scales[:, :, None] * .009
+        color *= 1 - np.exp(-np.sin(v*math.tau)**2*180)[:, :, None]*.10
+        height = scales * .014 + noise * .004
+        for _ in range(125):
             cu, cv = randomizer.random(), randomizer.uniform(.025, .485)
             dist = ((u-cu)/randomizer.uniform(.003, .007))**2 + ((v-cv)/randomizer.uniform(.004,.009))**2
             outer = np.exp(-dist * .5)[:, :, None]
             inner = np.exp(-dist * 2.4)[:, :, None]
             color = color * (1-outer*.3) + outer * np.array((.48,.45,.28))*.3
-            tint = np.array((.31,.065,.033)) if randomizer.random() < .28 else np.array((.035,.033,.022))
+            tint = np.array((.15,.025,.012)) if randomizer.random() < .30 else np.array((.009,.012,.006))
             color = color * (1-inner*.95) + tint*inner*.95
         roughness = .31
     elif kind == "fin":
@@ -101,13 +102,14 @@ def make_material(name, prefix, base, kind="cloth", roughness=.68):
         color[:, :, 1] += sheen*.008
         height = shaft*.19 + barbs + noise*.008
     elif kind == "fur":
-        fur = np.sin(u * 1750 + np.sin(v*48)*3) * .020
-        patches = np.sin(u*17 + np.cos(v*21))*np.sin(v*12)*.035
+        fur = np.sin(u * 1750 + np.sin(v*48)*3) * .007
+        patches = np.sin(u*17 + np.cos(v*21))*np.sin(v*12)*.014
+        fur *= .45+.55*(np.sin(v*120+u*11)*.5+.5)
         color += fur[:, :, None] + patches[:, :, None]
-        height = fur + noise*.021
+        height = fur*.25 + noise*.003
     elif kind == "leather":
-        pores = np.maximum(noise,0)*.021
-        creases = np.sin(u*97 + np.sin(v*41))*np.sin(v*119)*.012
+        pores = np.maximum(noise,0)*.005
+        creases = np.sin(u*97 + np.sin(v*41))*np.sin(v*119)*.003
         color += (noise*.012 + creases)[:, :, None]
         height = pores + creases
     elif kind == "cloth":
@@ -222,10 +224,10 @@ def loft(name, rings, material, sides=32):
     return mesh(name,vertices,faces,material,uvs)
 
 
-def leaf(name, start, end, width, material, curve=.018):
+def leaf(name, start, end, width, material, curve=.018, facing=None):
     """A closed cambered feather/fin blade, rather than an unlit flat card."""
     a,b=Vector(start),Vector(end); direction=(b-a).normalized()
-    side=direction.cross(Vector((0,1,0)))
+    side=direction.cross(Vector(facing) if facing else Vector((0,1,0)))
     if side.length<.01: side=direction.cross(Vector((1,0,0)))
     side.normalize(); up=side.cross(direction).normalized()
     vertices=[]; uvs=[]
@@ -338,33 +340,37 @@ def export(name, parts, markers=()):
 
 def trout():
     clear()
-    body=loft("Trout skin",[(.205,.008,.002,.005),(.193,.009,.018,.018),(.16,.009,.030,.035),(.12,.005,.038,.051),(.06,0,.041,.061),(0,0,.038,.057),(-.06,0,.028,.045),(-.115,0,.017,.029),(-.153,0,.009,.018),(-.176,0,.007,.013)],"TroutSkin",48)
+    body=loft("Trout skin",[(.215,.006,.006,.012),(.205,.010,.017,.020),(.18,.010,.027,.032),(.145,.006,.033,.041),(.085,.002,.034,.046),(.015,0,.030,.044),(-.05,0,.023,.035),(-.115,0,.014,.025),(-.155,0,.008,.017),(-.176,0,.006,.012)],"TroutSkin",64)
     body_parts=[body]
     for side in (-1,1):
-        body_parts.append(ellipsoid("Trout golden iris",(side*.029,.027,.159),(.011,.013,.013),"TroutFin",20,12))
-        body_parts.append(ellipsoid("Trout pupil",(side*.033,.028,.162),(.005,.008,.008),"Eye",20,12))
-        body_parts.append(segment("Trout gill cover",(side*.029,-.023,.126),(side*.034,.035,.111),.002,.001,"TroutFin",8))
-        body_parts.append(segment("Trout mouth",(side*.004,-.004,.203),(side*.016,-.006,.181),.0008,.0005,"Eye",6))
+        body_parts.append(ellipsoid("Trout golden iris",(side*.026,.023,.175),(.006,.013,.014),"TroutFin",24,14))
+        body_parts.append(ellipsoid("Trout pupil",(side*.029,.023,.175),(.003,.008,.008),"Eye",24,14))
+        for i in range(12):
+            a=-1.08+i/12*2.35;b=-1.08+(i+1)/12*2.35
+            body_parts.append(segment("Trout operculum seam",(side*(.029+math.cos(a)*.004),math.sin(a)*.030,.135-math.cos(a)*.008),(side*(.029+math.cos(b)*.004),math.sin(b)*.030,.135-math.cos(b)*.008),.0006,.0006,"TroutFin",6))
+        body_parts.append(segment("Trout mouth",(side*.003,-.004,.213),(side*.022,-.009,.178),.0007,.0004,"Eye",6))
     # Fin rays use a thin organic fan profile and visible ridges.
     dorsal=[]
     for index in range(11):
         t=index/10
-        tip=(-.001,.105-math.sin(t*2)*.015,.015-t*.068)
+        tip=(-.001,.078-math.sin(t*1.5)*.027,.020-t*.080)
         dorsal.append(tip)
         body_parts.append(segment("Dorsal fin ray",(-.001,.039,.042-t*.070),tip,.0006,.0002,"TroutFin",6))
-    body_parts.append(fin("Dorsal membrane",(0,.045,.040),dorsal+[(0,.037,-.063)],"TroutFin"))
-    body_parts.append(leaf("Adipose fin",(0,.025,-.11),(0,.047,-.12),.022,"TroutFin",.001))
-    body_parts.append(leaf("Anal fin",(0,-.030,-.06),(0,-.071,-.100),.037,"TroutFin",.001))
+    body_parts.append(fin("Dorsal membrane",(0,.039,.040),dorsal+[(0,.023,-.068)],"TroutFin"))
+    body_parts.append(leaf("Adipose fin",(0,.023,-.11),(0,.039,-.122),.018,"TroutFin",.001))
+    body_parts.append(leaf("Anal fin",(0,-.026,-.06),(0,-.060,-.112),.030,"TroutFin",.001))
     tail_parts=[];tail_edge=[]
     for index in range(17):
         angle=-.95+index/16*1.9
-        tip=(0,math.sin(angle)*.067,-.225-abs(math.sin(angle))*.014)
+        tip=(0,math.sin(angle)*.065,-.218-abs(math.sin(angle))*.027)
         tail_edge.append(tip)
         tail_parts.append(segment("Tail ray",(0,0,-.16),tip,.0005,.0002,"TroutFin",6))
     tail_parts.append(fin("Tail membrane",(0,0,-.16),tail_edge,"TroutFin"))
     parts=[combine("TroutBody",body_parts),combine("TroutTail",tail_parts,(0,0,-.155))]
     for side,label in ((-1,"L"),(1,"R")):
-        parts.append(combine(f"TroutPectoral_{label}",[leaf("Pectoral fin",(side*.029,-.014,.102),(side*.081,-.051,.052),.041,"TroutFin",.003)],(side*.029,-.014,.102)))
+        parts.append(combine(f"TroutPectoral_{label}",[leaf("Pectoral fin",(side*.029,-.012,.104),(side*.073,-.036,.042),.031,"TroutFin",.002)],(side*.029,-.012,.104)))
+        body_fin=leaf("Pelvic fin",(side*.014,-.029,-.014),(side*.039,-.054,-.048),.019,"TroutFin",.001)
+        parts.append(combine(f"TroutPelvic_{label}",[body_fin],(side*.014,-.029,-.014)))
     export("trout",parts)
 
 
@@ -378,14 +384,18 @@ def raven():
                 z=.115-i*.03
                 x=side*(.025+row*.020)
                 body_parts.append(leaf("Contour feather",(x,.055-row*.015,z),(x+side*.009,.046-row*.015,z-.075),.030,"RavenFeather",.006))
-    head_parts=[ellipsoid("Raven skull",(0,.055,.163),(.093,.108,.125),"RavenFeather",32,20),segment("Raven neck",(0,.018,.084),(0,.052,.154),.044,.040,"RavenFeather",24)]
-    head_parts.append(loft("Raven curved beak",[(.202,.053,.031,.026),(.234,.049,.023,.020),(.268,.040,.011,.012),(.293,.025,.001,.002)],"RavenBeak",24))
+    head_parts=[ellipsoid("Raven skull",(0,.056,.166),(.091,.099,.121),"RavenFeather",40,24),segment("Raven neck",(0,.018,.084),(0,.052,.154),.044,.040,"RavenFeather",28)]
+    head_parts=[organic("Raven head surface",head_parts,.0045)]
+    head_parts.append(loft("Raven upper beak",[(.200,.054,.027,.022),(.220,.052,.024,.021),(.247,.047,.019,.017),(.274,.038,.009,.010),(.290,.027,.001,.002)],"RavenBeak",32))
+    head_parts.append(loft("Raven lower beak",[(.204,.028,.022,.009),(.237,.025,.017,.009),(.269,.021,.006,.006),(.288,.021,.001,.001)],"RavenBeak",28))
     for side in (-1,1):
-        head_parts.append(ellipsoid("Raven eye socket",(side*.039,.073,.184),(.012,.018,.019),"RavenBeak",20,12))
-        head_parts.append(ellipsoid("Raven eye",(side*.045,.074,.187),(.008,.011,.011),"Eye",20,12))
+        head_parts.append(ellipsoid("Raven eye socket",(side*.038,.074,.182),(.006,.016,.018),"RavenBeak",28,16))
+        head_parts.append(ellipsoid("Raven eye",(side*.041,.074,.183),(.004,.010,.011),"Eye",28,16))
         head_parts.append(segment("Raven mandible seam",(side*.020,.033,.222),(side*.003,.024,.287),.0007,.0004,"Eye",6))
-        for i in range(7):
-            head_parts.append(leaf("Raven throat hackle",(side*.024,.013,.166-i*.006),(side*(.025+i*.003),-.045,.147-i*.008),.013,"RavenFeather",.004))
+        for i in range(13):
+            head_parts.append(leaf("Raven throat hackle",(side*(.010+i*.002),.014,.176-i*.004),(side*(.015+i*.002),-.043-RNG.random()*.018,.150-i*.006),.010,"RavenFeather",.003))
+        for i in range(15):
+            head_parts.append(leaf("Raven neck contour",(side*.018,.094-i*.002,.182-i*.005),(side*.029,.076-i*.002,.142-i*.005),.014,"RavenFeather",.003))
     parts=[combine("RavenBody",body_parts),combine("RavenHead",head_parts,(0,.021,.112))]
     for side,label in ((-1,"L"),(1,"R")):
         wing=[]
@@ -397,51 +407,125 @@ def raven():
         for i in range(10):
             t=i/9
             wing.append(leaf("Raven primary",(side*(.32+t*.065),.019,.036),(side*(.415+math.sin(t*2.2)*.145),-.018,-.17+t*.25),.044,"RavenFeather",.018))
-        for row in range(2):
-            for i in range(16):
-                t=i/15
-                wing.append(leaf("Raven covert",(side*(.055+t*.36),.060+row*.003,.079-row*.035),(side*(.070+t*.36),.052+row*.002,-.045-row*.035),.038,"RavenFeather",.004))
+        for row in range(3):
+            for i in range(20):
+                t=i/19
+                wing.append(leaf("Raven covert",(side*(.055+t*.36),.045+row*.002,.083-row*.025),(side*(.070+t*.36),.039+row*.002,-.023-row*.030),.030,"RavenFeather",.004))
         parts.append(combine(f"RavenWing_{label}",wing,(side*.055,.025,.035)))
     tail=[leaf("Raven tail feather",((i-3)*.007,-.004,-.135),((i-3)*.024,-.014,-.32+abs(i-3)*.013),.036,"RavenFeather",.010) for i in range(7)]
     parts.append(combine("RavenTail",tail,(0,-.003,-.139)))
     feet=[]
     for side in (-1,1):
-        feet.append(segment("Raven shin",(side*.030,-.046,-.080),(side*.032,-.095,-.13),.007,.005,"RavenBeak",10))
+        feet.append(segment("Raven shin",(side*.031,-.046,-.065),(side*.033,-.165,-.038),.006,.004,"RavenBeak",16))
+        for ridge in range(9):
+            y=-.079-ridge*.009
+            feet.append(segment("Raven leg scute",(side*.028,y,-.052),(side*.038,y,-.052),.0015,.0015,"RavenBeak",6))
         for toe in range(3):
-            start=(side*.032,-.095,-.13); end=(side*.032+(toe-1)*.014,-.109,-.17)
-            feet.append(segment("Raven toe",start,end,.003,.001,"RavenBeak",8))
-    parts.append(combine("RavenFeet",feet,(0,-.040,-.080)))
+            start=(side*.033,-.165,-.038);mid=(side*.033+(toe-1)*.014,-.184,-.006)
+            end=(side*.033+(toe-1)*.021,-.187,.021-abs(toe-1)*.008)
+            feet.append(segment("Raven toe",start,mid,.0035,.0026,"RavenBeak",10))
+            feet.append(segment("Raven toe",mid,end,.0026,.0013,"RavenBeak",10))
+            feet.append(segment("Raven claw",end,(end[0],-.194,end[2]+.008),.0018,.0002,"RavenBeak",8))
+        feet.append(segment("Raven hind toe",(side*.033,-.165,-.038),(side*.037,-.185,-.091),.003,.001,"RavenBeak",10))
+    parts.append(combine("RavenFeet",feet,(0,-.046,-.065)))
     export("raven",parts)
 
 
 def deer():
+    """Adult roe-deer proportions, with separate carpal, stifle and hock pivots."""
     clear()
-    body=[loft("Deer trunk",[(.50,.96,.065,.115),(.42,.93,.166,.253),(.26,.93,.211,.281),(0,.95,.208,.248),(-.25,.98,.199,.241),(-.40,.99,.156,.232),(-.48,.98,.062,.132)],"DeerFur",40)]
-    body.append(ellipsoid("Deer chest",(0,.89,.37),(.30,.46,.27),"DeerFur",24,16))
-    body=[organic("Deer trunk union",body,.014)]
-    body.append(ellipsoid("Deer white rump",(0,.99,-.454),(.24,.29,.035),"DeerPale",24,16))
-    head=[segment("Deer sloping neck",(0,1.035,.32),(0,1.42,.56),.145,.088,"DeerFur",28,1.03),ellipsoid("Deer skull",(0,1.48,.61),(.174,.235,.285),"DeerFur",32,20),segment("Deer muzzle",(0,1.46,.665),(0,1.405,.827),.075,.044,"DeerFur",24),ellipsoid("Deer nose",(0,1.415,.824),(.082,.063,.051),"DeerDark",24,16),ellipsoid("Deer chin",(0,1.38,.782),(.082,.022,.10),"DeerPale",20,12)]
-    head=[organic("Deer soft anatomy",head[:3],.009),*head[3:]]
+    body = [loft("Deer ribcage", [
+        (.435,.645,.028,.055),(.385,.642,.103,.145),(.28,.643,.136,.164),
+        (.10,.651,.153,.173),(-.09,.667,.159,.166),(-.26,.684,.145,.163),
+        (-.38,.686,.113,.144),(-.46,.674,.031,.068)], "DeerFur", 48)]
     for side in (-1,1):
-        head.append(ellipsoid("Deer eye socket",(side*.078,1.504,.657),(.026,.036,.053),"DeerDark",20,12))
-        head.append(ellipsoid("Deer eye",(side*.091,1.506,.665),(.019,.021,.030),"Eye",20,14))
-        head.append(leaf("Deer outer ear",(side*.065,1.555,.57),(side*.22,1.755,.53),.109,"DeerFur",.018))
-        head.append(leaf("Deer inner ear",(side*.080,1.583,.582),(side*.199,1.731,.542),.069,"DeerPale",.010))
-        head.append(segment("Deer mouth",(side*.040,1.391,.772),(side*.026,1.392,.842),.0015,.001,"DeerDark",8))
-    parts=[combine("DeerBody",body),combine("DeerHead",head,(0,1.12,.39))]
-    for front,z in ((True,.32),(False,-.33)):
+        body.append(ellipsoid("Deer scapula",(side*.092,.650,.272),(.105,.240,.215),"DeerFur",24,18))
+        body.append(ellipsoid("Deer haunch",(side*.104,.683,-.287),(.140,.246,.238),"DeerFur",28,18))
+    body = [organic("Deer torso surface",body,.009)]
+    body.append(ellipsoid("Deer pale belly",(0,.501,-.065),(.181,.045,.440),"DeerPale",32,16))
+    body.append(ellipsoid("Deer rump mirror",(0,.685,-.447),(.142,.190,.038),"DeerPale",28,18))
+    head_core = [
+        segment("Deer lower neck",(0,.686,.195),(0,.890,.378),.102,.072,"DeerFur",32,1.02),
+        segment("Deer upper neck",(0,.860,.348),(0,1.010,.532),.075,.051,"DeerFur",32,1.03),
+        ellipsoid("Deer cranium",(0,1.027,.575),(.125,.154,.194),"DeerFur",40,28),
+        ellipsoid("Deer cheek",(0,.986,.594),(.125,.098,.124),"DeerFur",32,20),
+        segment("Deer nasal bridge",(0,1.025,.616),(0,.979,.750),.045,.028,"DeerFur",28,1.0),
+    ]
+    head = [organic("Deer continuous face",head_core,.0055)]
+    head.append(ellipsoid("Deer velvet muzzle",(0,.974,.744),(.067,.053,.045),"DeerDark",32,20))
+    for side in (-1,1):
+        head.append(ellipsoid("Deer nostril",(side*.022,.980,.759),(.011,.010,.008),"Eye",24,14))
+        head.append(ellipsoid("Deer eye surround",(side*.057,1.036,.595),(.008,.026,.045),"DeerDark",32,20))
+        head.append(ellipsoid("Deer almond eye",(side*.061,1.036,.596),(.005,.020,.033),"Eye",32,20))
+        # Closely fitted lids make the eye part of the face rather than a bead on it.
+        for upper in (False,True):
+            for i in range(10):
+                t0=i/10*math.pi;t1=(i+1)/10*math.pi
+                y0=1.036+(1 if upper else -1)*math.sin(t0)*.010
+                y1=1.036+(1 if upper else -1)*math.sin(t1)*.010
+                head.append(segment("Deer eyelid",(side*.063,y0,.596+math.cos(t0)*.018),
+                    (side*.063,y1,.596+math.cos(t1)*.018),.0014,.0014,"DeerFur",7))
+        head.append(ellipsoid("Deer eyebrow",(side*.058,1.054,.593),(.007,.008,.046),"DeerPale",24,12))
+        head.append(segment("Deer lip seam",(side*.030,.956,.707),(side*.018,.952,.760),.001,.0006,"DeerDark",8))
+    parts = [combine("DeerBody",body),combine("DeerHead",head,(0,.685,.195))]
+    jaw = [
+        segment("Deer lower jaw",(0,.984,.584),(0,.945,.737),.037,.019,"DeerFur",24),
+        ellipsoid("Deer chin patch",(0,.944,.732),(.041,.012,.063),"DeerPale",24,14),
+    ]
+    parts.append(combine("DeerJaw",jaw,(0,.981,.572)))
+    for side,label in ((-1,"L"),(1,"R")):
+        root=(side*.044,1.082,.526)
+        tip=(side*.164,1.244,.458)
+        ears=[
+            leaf("Deer curved ear",root,tip,.096,"DeerFur",-.014,(side*.15,.05,1)),
+            leaf("Deer ear lining",(side*.053,1.098,.531),(side*.152,1.225,.465),.066,"DeerPale",-.008,(side*.15,.05,1)),
+        ]
+        for i in range(12):
+            t=i/11
+            start=(side*(.061+.055*t),1.105+.102*t,.512-.040*t)
+            ears.append(leaf("Deer inner ear hair",start,(start[0]+side*.012,start[1]+.022,start[2]+.003),.005,"DeerPale",.001,(0,0,1)))
+        parts.append(combine(f"DeerEar_{label}",ears,root))
+    for front,z in ((True,.280),(False,-.298)):
         for side,label in ((-1,"L"),(1,"R")):
-            x=side*.136
-            hip=(x,1.045,z)
-            knee=(x,.55,z+.026 if front else z+.12)
-            ankle=(x,.17,z+.003 if front else z-.043)
-            toes=(x,.066,z+.042)
-            limb=[ellipsoid("Deer shoulder" if front else "Deer haunch",(x,.92,z),(.19,.39,.25 if front else .30),"DeerFur",24,16),segment("Deer upper leg",hip,knee,.079 if front else .096,.031,"DeerFur",18),ellipsoid("Deer knee",knee,(.066,.079,.073),"DeerFur",18,12),segment("Deer cannon",knee,ankle,.030,.015,"DeerFur",16),segment("Deer fetlock",ankle,toes,.019,.026,"DeerFur",14)]
-            limb=[organic("Deer leg anatomy",limb,.012,pivot=hip)]
+            x=side*(.099 if front else .112)
+            hip=(x,.678 if front else .733,z)
+            knee=(x,.349,.294) if front else (x,.487,-.210)
+            ankle=(x,.064,.327) if front else (x,.064,-.345)
+            if front:
+                upper=[
+                    segment("Deer forearm",hip,knee,.051,.023,"DeerFur",24,1.03),
+                    ellipsoid("Deer elbow tendon",(x,.497,.268),(.043,.120,.061),"DeerFur",22,16),
+                ]
+                lower=[
+                    segment("Deer cannon",knee,ankle,.024,.013,"DeerFur",20,1.00),
+                    ellipsoid("Deer carpal joint",knee,(.052,.056,.053),"DeerFur",24,14),
+                ]
+                parts.append(organic(f"DeerLegFront_{label}",upper,.006,hip))
+                parts.append(organic(f"DeerKneeFront_{label}",lower,.005,knee))
+            else:
+                hock=(x,.233,-.397)
+                upper=[
+                    segment("Deer femur",hip,knee,.069,.033,"DeerFur",26,1.08),
+                    ellipsoid("Deer thigh muscle",(x,.624,-.264),(.125,.230,.162),"DeerFur",28,20),
+                ]
+                middle=[
+                    segment("Deer tibia",knee,hock,.037,.018,"DeerFur",24,1.04),
+                    ellipsoid("Deer stifle",knee,(.067,.080,.072),"DeerFur",24,16),
+                ]
+                lower=[
+                    segment("Deer rear cannon",hock,ankle,.019,.012,"DeerFur",20,1.0),
+                    ellipsoid("Deer hock",hock,(.047,.056,.051),"DeerFur",24,14),
+                ]
+                parts.append(organic(f"DeerLegBack_{label}",upper,.006,hip))
+                parts.append(organic(f"DeerKneeBack_{label}",middle,.005,knee))
+                parts.append(organic(f"DeerHockBack_{label}",lower,.0045,hock))
+            hoof=[]
             for toe in (-1,1):
-                limb.append(ellipsoid("Deer split hoof",(x+toe*.014,.040,toes[2]+.003),(.026,.065,.080),"DeerDark",16,10))
-            parts.append(combine(f"DeerLeg{'Front' if front else 'Back'}_{label}",limb,hip))
-    parts.append(combine("DeerTail",[segment("Deer tail",(0,1.12,-.428),(0,1.02,-.568),.037,.015,"DeerFur",16)],(0,1.12,-.428)))
+                hoof.append(bevel_box("Deer cloven hoof",(x+toe*.013,.030,ankle[2]+.013),(.024,.055,.071),"DeerDark",.009))
+                hoof.append(ellipsoid("Deer dewclaw",(x+toe*.019,.086,ankle[2]-.019),(.010,.019,.016),"DeerDark",16,10))
+            parts.append(combine(f"DeerHoof{'Front' if front else 'Back'}_{label}",hoof,ankle))
+    tail=[segment("Deer short tail",(0,.756,-.422),(0,.722,-.487),.020,.007,"DeerFur",18)]
+    parts.append(combine("DeerTail",tail,(0,.756,-.422)))
     export("deer",parts)
 
 
@@ -495,7 +579,7 @@ def explorer():
         thumb_mid=(side*.28-side*.048,.804,.066)
         thumb_end=(side*.28-side*.024,.794,.083)
         hand.extend((segment("Glove thumb",thumb_start,thumb_mid,.012,.011,"ExplorerGloves",14),segment("Glove thumb tip",thumb_mid,thumb_end,.011,.009,"ExplorerGloves",14)))
-        hand_obj=combine(f"Hand_{label}",hand,wrist);parts.append(hand_obj)
+        hand_obj=organic(f"Hand_{label}",hand,.0028,wrist);parts.append(hand_obj)
         # FBX baked mesh axes do not preserve child empty matrices consistently.
         # Export a root sibling and reparent to Hand_R in the runtime body rig.
         if label=="R": grip=marker("Grip_R",(side*.28,.795,.058))
@@ -541,7 +625,8 @@ def rifle():
         for z in (-.144,-.104,.073,.097):
             receiver.append(ellipsoid("Receiver rivet",(side*.032,.004,z),(.003,.009,.009),"RifleMetal",14,8))
     receiver.append(bevel_box("Ejection port",(.032,.018,.016),(.004,.024,.074),"Eye",.001))
-    receiver.append(segment("Charging handle",(.028,.020,.046),(.063,.025,.038),.006,.007,"RifleMetal",16))
+    bolt=[segment("Charging handle",(.028,.020,.046),(.063,.025,.038),.006,.007,"RifleMetal",20),
+        bevel_box("Visible bolt face",(.030,.020,.017),(.009,.018,.068),"RifleMetal",.002)]
     receiver.append(segment("Selector",(.034,.012,-.116),(.034,-.006,-.019),.003,.005,"RifleMetal",10))
     # A fictional game prop exterior; deliberately no functional internal mechanism.
     receiver.append(segment("Barrel",(0,.017,.110),(0,.017,.548),.012,.009,"RifleMetal",24,1.0))
@@ -557,8 +642,9 @@ def rifle():
     receiver.append(ellipsoid("Dark muzzle recess",(0,.017,.552),(.013,.013,.001),"Eye",24,12))
     for i in range(4):
         receiver.append(segment("Trigger guard",[(0,-.031,-.122),(0,-.068,-.115),(0,-.072,-.055),(0,-.034,-.041)][i],[(0,-.031,-.122),(0,-.068,-.115),(0,-.072,-.055),(0,-.034,-.041)][(i+1)%4],.003,.003,"RifleMetal",10))
-    receiver.append(segment("Trigger",(0,-.031,-.071),(0,-.057,-.084),.003,.002,"RifleMetal",10))
     parts.append(combine("RifleMetal",receiver))
+    parts.append(combine("RifleBolt",bolt,(0,.020,.035)))
+    parts.append(combine("RifleTrigger",[segment("Trigger",(0,-.031,-.071),(0,-.057,-.084),.003,.002,"RifleMetal",14)],(0,-.031,-.071)))
     wood=[profile("Walnut buttstock",[(.023,-.171),(.021,-.388),(-.110,-.404),(-.115,-.350),(-.055,-.222),(-.041,-.171)],.044,"RifleWood",.012),profile("Walnut pistol grip",[(-.030,-.126),(-.039,-.089),(-.168,-.135),(-.166,-.177)],.043,"RifleWood",.008),bevel_box("Walnut lower handguard",(0,-.009,.192),(.058,.054,.152),"RifleWood",.011),bevel_box("Walnut upper handguard",(0,.050,.206),(.046,.033,.127),"RifleWood",.009)]
     parts.append(combine("RifleWood",wood))
     details=[profile("Stock buttplate",[(.022,-.390),(.020,-.408),(-.113,-.424),(-.117,-.405)],.047,"RifleMetal",.003)]
@@ -657,21 +743,28 @@ def validate():
 
 def main():
     MODELS.mkdir(parents=True,exist_ok=True);TEXTURES.mkdir(parents=True,exist_ok=True)
-    make_material("TroutSkin","trout_skin",(.42,.45,.30),"trout",.31)
-    make_material("TroutFin","trout_fin",(.32,.28,.15),"fin",.40)
+    if "--procedural-trout" in sys.argv:
+        make_material("TroutSkin","trout_skin",(.42,.45,.30),"trout",.31)
+        make_material("TroutFin","trout_fin",(.32,.28,.15),"fin",.40)
     make_material("RavenFeather","raven_feather",(.012,.016,.021),"feather",.60)
     make_material("RavenBeak","raven_beak",(.021,.024,.026),"leather",.36)
-    make_material("DeerFur","deer_fur",(.33,.185,.088),"fur",.79)
-    make_material("DeerPale","deer_pale",(.58,.48,.33),"fur",.81)
+    make_material("DeerFur","deer_fur",(.205,.108,.048),"fur",.79)
+    make_material("DeerPale","deer_pale",(.38,.315,.223),"fur",.81)
     make_material("DeerDark","deer_dark",(.046,.030,.021),"leather",.46)
     make_material("ExplorerJacket","explorer_jacket",(.082,.122,.105),"cloth",.74)
     make_material("ExplorerTrousers","explorer_trousers",(.125,.133,.116),"cloth",.83)
     make_material("ExplorerBoots","explorer_boots",(.055,.037,.024),"leather",.56)
     make_material("ExplorerGloves","explorer_gloves",(.039,.043,.039),"leather",.66)
     make_material("Eye","wildlife_eye",(.005,.004,.003),"eye",.13)
-    make_material("RifleMetal","rifle_metal",(.045,.050,.052),"metal",.41)
-    make_material("RifleWood","rifle_wood",(.225,.092,.035),"wood",.52)
-    trout();raven();deer();explorer();rifle();validate()
+    raven();explorer()
+    if "--procedural-trout" in sys.argv: trout()
+    if "--procedural-deer" in sys.argv: deer()
+    # The production rifle has its own licensed-source import pipeline. Preserve it.
+    if "--procedural-rifle" in sys.argv:
+        make_material("RifleMetal","rifle_metal",(.045,.050,.052),"metal",.41)
+        make_material("RifleWood","rifle_wood",(.225,.092,.035),"wood",.52)
+        rifle()
+    validate()
     manifest={"units":"metres","axisUp":"+Y","axisForward":"+Z","source":"Original deterministic Blender mesh and surface-map authoring in tools/forest/build_wildlife.py","models":REPORT,"materials":{name:{"prefix":prefix,"maps":[{"file":f"{prefix}_{suffix}.png","sha256":hashlib.sha256((TEXTURES/f"{prefix}_{suffix}.png").read_bytes()).hexdigest()} for suffix in ("albedo","normal","roughness")]} for name,(_,prefix) in MATERIALS.items()}}
     (ART/"wildlife-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     if "--preview" in sys.argv:

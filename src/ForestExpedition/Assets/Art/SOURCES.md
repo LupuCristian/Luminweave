@@ -5,6 +5,7 @@ The downloaded textures and scanned meshes below are [Poly Haven CC0 assets](htt
 | Source | Used for | Local output |
 | --- | --- | --- |
 | [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Photographed leaf litter, soil, normal and roughness | `Textures/forest_floor_*` |
+| [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel's photographed brown leaf litter, soil and twigs, 1.5-metre coverage | `Textures/forest_litter_*` |
 | [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01) | Tileable photographed gravel and sandy shore soil, 3-metre source coverage | `Textures/shore_*` |
 | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Tree, branch, stick and fallen-log surfaces | `Textures/bark_*` |
 | [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) | Photographed twig color, alpha, normal and roughness atlas only | `Textures/pine_needles_*` |
@@ -14,13 +15,13 @@ The downloaded textures and scanned meshes below are [Poly Haven CC0 assets](htt
 | [Bark004](https://ambientcg.com/a/Bark004) | Photographed pale broadleaf bark | `Textures/birch_bark_*` |
 | [LeafSet024](https://ambientcg.com/a/LeafSet024) | Nine photographed broadleaf variants and opacity | `Textures/birch_leaves_*` |
 
-`source-manifest.json` locks exact source URLs, byte counts, MD5 and SHA-256 values. It also records extracted archive members and the input paths and checksums of derived RGBA textures. The selected source downloads total 90,942,406 bytes, including duplicate files needed to import the original glTF materials. The large Pine Tree 01 source mesh is not downloaded or shipped.
+`source-manifest.json` locks exact source URLs, byte counts, MD5 and SHA-256 values. It also records extracted archive members and the input paths and checksums of derived RGBA textures. The selected source downloads total 95,896,117 bytes, including duplicate files needed to import the original glTF materials. The large Pine Tree 01 source mesh is not downloaded or shipped.
 
 ## Authored geometry
 
-`pine_a.fbx` and `pine_b.fbx` are deterministic, connected branch meshes with crossed needle cards. They use the photographed twig region of the atlas, excluding pinecones and texture padding. They contain 18,372 and 17,787 triangles and are approximately 12.8 and 15.4 metres tall. Each has two mesh parts named `Bark` and `Needles`.
+`pine_a.fbx` and `pine_b.fbx` are deterministic, connected branch meshes with crossed needle cards. They use the photographed twig region of the atlas, excluding pinecones and texture padding. The storm iteration adds leaning trunks, flared bases, connected roots, dead lower branches and irregular secondary shoots. They contain 28,827 and 31,032 triangles and are approximately 12.8 and 15.4 metres tall. Each has two mesh parts named `Bark` and `Needles`.
 
-The corresponding `_lod.fbx` files contain 3,204 triangles each. Their approximate canopy structure is intended for distant trees with a cross-fade transition, rather than a close-up switch. They share the full tree's trunk height and origin.
+The corresponding `_lod.fbx` files contain 7,729 and 8,296 triangles. Near and distant generation consume the same random sequence, retaining matching branch centres while reducing geometry and foliage cards. They share the full tree's trunk height and origin; runtime distance selection is discrete, without a material cross-fade.
 
 `stick.fbx` is a tapered, slightly curved wooden branch with a broken twig stub. `fallen_log.fbx` is a grounded 4.75-metre pine trunk with broken branch stubs, an uneven silhouette and relief rings on its exposed ends. The latter has 3,292 triangles and separate `Bark` and `WoodEnd` mesh/material names. Its end geometry uses a plain rough wood material; it is not a scanned end-grain texture.
 

@@ -5,11 +5,11 @@
   "models": {
     "pine_a": {
       "file": "pine_a.fbx",
-      "triangles": 18372,
+      "triangles": 28827,
       "dimensionsMetresXYZ": [
-        6.9092,
-        12.8062,
-        6.8108
+        6.3291,
+        12.8161,
+        6.7863
       ],
       "meshes": [
         "Bark",
@@ -19,15 +19,15 @@
         "Bark",
         "Needles"
       ],
-      "bytes": 492556
+      "bytes": 813212
     },
     "pine_b": {
       "file": "pine_b.fbx",
-      "triangles": 17787,
+      "triangles": 31032,
       "dimensionsMetresXYZ": [
-        7.7197,
-        15.4063,
-        7.641
+        8.341,
+        15.4188,
+        7.0124
       ],
       "meshes": [
         "Bark",
@@ -37,15 +37,15 @@
         "Bark",
         "Needles"
       ],
-      "bytes": 477388
+      "bytes": 870972
     },
     "pine_a_lod": {
       "file": "pine_a_lod.fbx",
-      "triangles": 3204,
+      "triangles": 7729,
       "dimensionsMetresXYZ": [
-        6.6594,
-        12.8059,
-        7.1239
+        6.9871,
+        12.8165,
+        7.3731
       ],
       "meshes": [
         "Bark",
@@ -55,15 +55,15 @@
         "Bark",
         "Needles"
       ],
-      "bytes": 110124
+      "bytes": 228252
     },
     "pine_b_lod": {
       "file": "pine_b_lod.fbx",
-      "triangles": 3204,
+      "triangles": 8296,
       "dimensionsMetresXYZ": [
-        7.5738,
-        15.406,
-        7.8796
+        8.9712,
+        15.4184,
+        7.6999
       ],
       "meshes": [
         "Bark",
@@ -73,7 +73,7 @@
         "Bark",
         "Needles"
       ],
-      "bytes": 109900
+      "bytes": 242588
     },
     "rock_a": {
       "file": "rock_a.fbx",
@@ -210,5 +210,5 @@
       "bytes": 94748
     }
   },
-  "treeConstruction": "Seeded connected branch meshes with crossed photographed needle cards; atlas UVs exclude pinecones and padding."
+  "treeConstruction": "Irregular connected branch and twig meshes with basal roots, dead lower limbs and photographed crossed needle cards. Both detail levels preserve identical seeded branch centres."
 }

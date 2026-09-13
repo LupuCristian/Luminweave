@@ -4,79 +4,13 @@
   "axisForward": "+Z",
   "source": "Original deterministic Blender mesh and surface-map authoring in tools/forest/build_wildlife.py",
   "models": {
-    "trout": {
-      "file": "trout.fbx",
-      "triangles": 5896,
-      "dimensionsMetresXYZ": [
-        0.1649,
-        0.1768,
-        0.4415
-      ],
-      "parts": {
-        "TroutBody": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.0
-          ],
-          "materials": [
-            "TroutSkin",
-            "TroutFin",
-            "Eye"
-          ]
-        },
-        "TroutTail": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.155
-          ],
-          "materials": [
-            "TroutFin"
-          ]
-        },
-        "TroutPectoral_L": {
-          "pivot": [
-            -0.029,
-            -0.014,
-            0.102
-          ],
-          "materials": [
-            "TroutFin"
-          ]
-        },
-        "TroutPectoral_R": {
-          "pivot": [
-            0.029,
-            -0.014,
-            0.102
-          ],
-          "materials": [
-            "TroutFin"
-          ]
-        }
-      },
-      "markers": {},
-      "sha256": "98e4e5ba7d05aee23a0a0a562f2b0d0f161ef5f83c4b1e4e5e80e2faf007f599",
-      "outwardNormalAudit": {
-        "TroutBody": [
-          0.2874,
-          0.2874,
-          0.3981,
-          0.1693,
-          0.1921,
-          0.2331
-        ]
-      },
-      "roundtripVerified": true
-    },
     "raven": {
       "file": "raven.fbx",
-      "triangles": 23706,
+      "triangles": 40016,
       "dimensionsMetresXYZ": [
         1.1199,
-        0.2189,
-        0.6132
+        0.2992,
+        0.6102
       ],
       "parts": {
         "RavenBody": {
@@ -134,8 +68,8 @@
         "RavenFeet": {
           "pivot": [
             0.0,
-            -0.04,
-            -0.08
+            -0.046,
+            -0.065
           ],
           "materials": [
             "RavenBeak"
@@ -143,7 +77,7 @@
         }
       },
       "markers": {},
-      "sha256": "04c9af0206defdd6d8a5b08214f5bf241af9909fd194f90dfc863bec6b4a29ba",
+      "sha256": "9949bb1d7d54e45aa40000472b91d98f84b12ee97f79fb901e7d11ce0c235364",
       "outwardNormalAudit": {
         "RavenBody": [
           -0.0728,
@@ -156,111 +90,9 @@
       },
       "roundtripVerified": true
     },
-    "deer": {
-      "file": "deer.fbx",
-      "triangles": 37140,
-      "dimensionsMetresXYZ": [
-        0.4592,
-        1.7501,
-        1.4262
-      ],
-      "parts": {
-        "DeerBody": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.0
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerPale"
-          ]
-        },
-        "DeerHead": {
-          "pivot": [
-            0.0,
-            1.12,
-            0.39
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerDark",
-            "DeerPale",
-            "Eye"
-          ]
-        },
-        "DeerLegFront_L": {
-          "pivot": [
-            -0.136,
-            1.045,
-            0.32
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerDark"
-          ]
-        },
-        "DeerLegFront_R": {
-          "pivot": [
-            0.136,
-            1.045,
-            0.32
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerDark"
-          ]
-        },
-        "DeerLegBack_L": {
-          "pivot": [
-            -0.136,
-            1.045,
-            -0.33
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerDark"
-          ]
-        },
-        "DeerLegBack_R": {
-          "pivot": [
-            0.136,
-            1.045,
-            -0.33
-          ],
-          "materials": [
-            "DeerFur",
-            "DeerDark"
-          ]
-        },
-        "DeerTail": {
-          "pivot": [
-            0.0,
-            1.12,
-            -0.428
-          ],
-          "materials": [
-            "DeerFur"
-          ]
-        }
-      },
-      "markers": {},
-      "sha256": "ef41dec94b485383949b8e416f6abf97002a1c016382e1e160c499e401c27281",
-      "outwardNormalAudit": {
-        "DeerBody": [
-          0.9378,
-          0.9388,
-          0.8596,
-          0.8357,
-          0.4636,
-          0.6818
-        ]
-      },
-      "roundtripVerified": true
-    },
     "explorer_body": {
       "file": "explorer_body.fbx",
-      "triangles": 34318,
+      "triangles": 33912,
       "dimensionsMetresXYZ": [
         0.71,
         1.727,
@@ -426,7 +258,7 @@
           0.058
         ]
       },
-      "sha256": "cd6cd5bb020f50c452efeaa3f6d4ac4e5e60068d99dd8a441d28d258d3515fbb",
+      "sha256": "c8da2bcd9fc22481e3046142a3e27bc318baec23f9e52ee76a7c94b73e48b3de",
       "outwardNormalAudit": {
         "Shin_L": [
           0.8129,
@@ -454,126 +286,9 @@
         ]
       },
       "roundtripVerified": true
-    },
-    "trail_rifle": {
-      "file": "trail_rifle.fbx",
-      "triangles": 13214,
-      "dimensionsMetresXYZ": [
-        0.0983,
-        0.379,
-        0.9761
-      ],
-      "parts": {
-        "RifleMetal": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.0
-          ],
-          "materials": [
-            "RifleMetal",
-            "Eye"
-          ]
-        },
-        "RifleWood": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.0
-          ],
-          "materials": [
-            "RifleWood"
-          ]
-        },
-        "RifleDetails": {
-          "pivot": [
-            0.0,
-            0.0,
-            -0.0
-          ],
-          "materials": [
-            "RifleMetal",
-            "Eye"
-          ]
-        },
-        "RifleMagazine": {
-          "pivot": [
-            0.0,
-            -0.035,
-            0.02
-          ],
-          "materials": [
-            "RifleMetal"
-          ]
-        }
-      },
-      "markers": {
-        "RifleGrip": [
-          0.0,
-          -0.106,
-          -0.139
-        ],
-        "RifleSupport": [
-          0.0,
-          -0.035,
-          0.205
-        ],
-        "RifleMuzzle": [
-          0.0,
-          0.017,
-          0.559
-        ],
-        "Grip_R": [
-          0.0,
-          -0.106,
-          -0.139
-        ],
-        "Grip_L": [
-          0.0,
-          -0.035,
-          0.205
-        ]
-      },
-      "sha256": "2d5124b8ac6d99f2a4c5e59fc79fea636557817b378dd74d9c2b386b2b36bdf3",
-      "outwardNormalAudit": {},
-      "roundtripVerified": true
     }
   },
   "materials": {
-    "TroutSkin": {
-      "prefix": "trout_skin",
-      "maps": [
-        {
-          "file": "trout_skin_albedo.png",
-          "sha256": "92ac96f1341bd76ea1764d2f5a1a2c053f59d9b90ae8a56e9f1cebddb5fe9276"
-        },
-        {
-          "file": "trout_skin_normal.png",
-          "sha256": "1afad65cfda91a44c01372d37ed55c7173968d9ed1cb1a64987d03f835a6f53e"
-        },
-        {
-          "file": "trout_skin_roughness.png",
-          "sha256": "968bc32acff26652e1c794755f1f0874c9a73e57e6f6c446eb55c4f7564b662f"
-        }
-      ]
-    },
-    "TroutFin": {
-      "prefix": "trout_fin",
-      "maps": [
-        {
-          "file": "trout_fin_albedo.png",
-          "sha256": "39ed08f9a5e1d7d957d2dc25fad866e0d75376ae429db521e7f180bf240e42a5"
-        },
-        {
-          "file": "trout_fin_normal.png",
-          "sha256": "e8bfc7636cf9286416274747338c690890aacd089529155fd2afde68d25c7776"
-        },
-        {
-          "file": "trout_fin_roughness.png",
-          "sha256": "aa26b2e900e97d1bc2e53a1e8969ab7f0eb29c20b952787f6f3b9f0b310300ba"
-        }
-      ]
-    },
     "RavenFeather": {
       "prefix": "raven_feather",
       "maps": [
@@ -596,11 +311,11 @@
       "maps": [
         {
           "file": "raven_beak_albedo.png",
-          "sha256": "20c92610b16ba31ec8b44ad481f4e04b36492a8e11767f96fc22e68352ad1b85"
+          "sha256": "511813f4e8b81982992c616b18bb147afae4457c9593964dffff04fa1c3cc644"
         },
         {
           "file": "raven_beak_normal.png",
-          "sha256": "9f37fb8d3ecdfc98338ac959444cfc9423156c314efd1b4a6b39998441fd0239"
+          "sha256": "de0c3b9d564abe776f22d0bd206cd7e29efd8b6951d5f2ef35f7432cdfa97240"
         },
         {
           "file": "raven_beak_roughness.png",
@@ -613,11 +328,11 @@
       "maps": [
         {
           "file": "deer_fur_albedo.png",
-          "sha256": "0b38d21ef8b260bbf771a4a9a0dffea95e36894095254a2cc0d2c4a130f3083d"
+          "sha256": "73bb67656b831b53e8779e0b395eebc0271a8d484ae257322c36d53ce65ed03b"
         },
         {
           "file": "deer_fur_normal.png",
-          "sha256": "b3cb968871d5f2f05c365558db490c869db55474e74c5dcea2aeb8d58b1beebb"
+          "sha256": "a8b388b9d7dd886a6f0a79e9789488b388beae69a7e43d89aa9bde7d2451f557"
         },
         {
           "file": "deer_fur_roughness.png",
@@ -630,11 +345,11 @@
       "maps": [
         {
           "file": "deer_pale_albedo.png",
-          "sha256": "d87395f515767c46c03402a54bbc70cc81ddbffdd751ce2837f83a1dc9dcb585"
+          "sha256": "a6fe7e5dbcec91c7ff1b80b7a306e195e39a72bece24cae6dc9343efd5485322"
         },
         {
           "file": "deer_pale_normal.png",
-          "sha256": "7d28efbaf39efb5b371664a589eae0b7e36772943363bbc1ff5d127c7a348444"
+          "sha256": "803c9c64220c0e78e16272a1e8068c25dd3bc5e3f9376d3d48a7e6a6a8082cec"
         },
         {
           "file": "deer_pale_roughness.png",
@@ -647,11 +362,11 @@
       "maps": [
         {
           "file": "deer_dark_albedo.png",
-          "sha256": "12535a202f76d87ab60a03af62eef1a2b68fdabb38d555f286a98c47d44f2854"
+          "sha256": "5ffc89097fbb13aee7a286b94e9cefd289338ba5c3ef084e8f46e92b0a661913"
         },
         {
           "file": "deer_dark_normal.png",
-          "sha256": "fb16037db96d3817577ea7065055af62861aefc8ad4e5935722eabd9615c19b0"
+          "sha256": "c169c355aa86b2ef09720c76ddfdbfdddf036060e3e1f52c212a1ea642072777"
         },
         {
           "file": "deer_dark_roughness.png",
@@ -698,11 +413,11 @@
       "maps": [
         {
           "file": "explorer_boots_albedo.png",
-          "sha256": "5a41e912b81c85644a033f4f9dcc89fdddcdfaac443b5db67c8403bdb6a639de"
+          "sha256": "4ece1f027acd94dd799c4a48589e5ee69f4a97dc158b68234ab21549524bb0ad"
         },
         {
           "file": "explorer_boots_normal.png",
-          "sha256": "f0202f6d076b833f0df6c4e4c69f9564b862c4e5ea66c7a2b5bb1c3e36817f58"
+          "sha256": "cdf903df4738d81b5c0855a3fd31ef12cee8f82f16e318b9872692dda20bb636"
         },
         {
           "file": "explorer_boots_roughness.png",
@@ -715,11 +430,11 @@
       "maps": [
         {
           "file": "explorer_gloves_albedo.png",
-          "sha256": "95760fcdad025faa15f53e0bd21801469e5c38ef33e3535a353276227eaef98b"
+          "sha256": "116e833c68e48a67795736552c1459f2670dc9ea06ce85551323368d37e4c811"
         },
         {
           "file": "explorer_gloves_normal.png",
-          "sha256": "3d93e7efb240024b907d0ca913fcb6971f00e1493e53d106581518adff2fedaa"
+          "sha256": "ffae7d33259495e93189c11c25b364e83b12606330f4e5c6ae680f240b89017d"
         },
         {
           "file": "explorer_gloves_roughness.png",
@@ -741,40 +456,6 @@
         {
           "file": "wildlife_eye_roughness.png",
           "sha256": "7f8e981c9c13d40a415ba6af0e860a41ef58f01b95d39980621a003759cfb67f"
-        }
-      ]
-    },
-    "RifleMetal": {
-      "prefix": "rifle_metal",
-      "maps": [
-        {
-          "file": "rifle_metal_albedo.png",
-          "sha256": "4f18d67c47b511060ffc73525a7c929badb1873b9e7b2bfd6d36cec3ba434ff4"
-        },
-        {
-          "file": "rifle_metal_normal.png",
-          "sha256": "9a710fec914de992facb0862711f9afe6e988ba8dd87c717f481047e754d4c11"
-        },
-        {
-          "file": "rifle_metal_roughness.png",
-          "sha256": "3c5fba710829488b492f099ea5d5d251331def69e83b9805378187aa868d4264"
-        }
-      ]
-    },
-    "RifleWood": {
-      "prefix": "rifle_wood",
-      "maps": [
-        {
-          "file": "rifle_wood_albedo.png",
-          "sha256": "e0ac41ff28e18109e8ff043e2ae0bd874a78b3d20ee5eb473d1037307898f066"
-        },
-        {
-          "file": "rifle_wood_normal.png",
-          "sha256": "543582c530e0d25fe106a7d8c903f7091e34834702edd4b65c08ded06b16ef60"
-        },
-        {
-          "file": "rifle_wood_roughness.png",
-          "sha256": "29ea8493daf17cf6e0858a2a3a534638f2ee0a9916fb63b397b1cdf2ff3df98e"
         }
       ]
     }

@@ -1,0 +1,21 @@
+{
+  "title": "Overcast Soil (Pure Sky)",
+  "authors": [
+    "Sergej Majboroda",
+    "Jarod Guest"
+  ],
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "sourcePage": "https://polyhaven.com/a/overcast_soil_puresky",
+  "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/overcast_soil_puresky_2k.hdr",
+  "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc",
+  "bytes": 4568000,
+  "dimensions": [
+    2048,
+    1024
+  ],
+  "format": "Original Radiance RGBE HDR, unchanged",
+  "upperHemisphereLux": 4.669881812207848,
+  "calibration": "Sum of linear Rec.709 luminance times cos(theta)*sin(theta)*dTheta*dPhi over the upper equirectangular hemisphere.",
+  "verifiedDate": "2026-09-13"
+}

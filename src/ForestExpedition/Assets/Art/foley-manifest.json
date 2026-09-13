@@ -1,0 +1,134 @@
+[
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/wood01.ogg",
+    "bytes": 8569,
+    "sha256": "482d97c5e1e6eb7b239be46f25d093ebebb94cefb56eedb04807b6a5dc68e972",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "wood01.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/wood02.ogg",
+    "bytes": 8672,
+    "sha256": "588bb121bd3db005b4c2a5b55c1cf39b8ec620f820c2123ac1f62748d132dac2",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "wood02.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/wood03.ogg",
+    "bytes": 9832,
+    "sha256": "9b677c284389163f132b94e1323ea713a4c7ac9d5fba849cf7cbf8b53a1627e2",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "wood03.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/stone01.ogg",
+    "bytes": 9329,
+    "sha256": "99b04d784eb6b531777a64fb0e319f104eb7cdd6b625c1fac68f511605930a2c",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "stone01.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/mud02.ogg",
+    "bytes": 9925,
+    "sha256": "354682c2cb340cd787d892d31beb87c45dda94ca6e8363b16828ab2f1d129b82",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "mud02.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/leaves01.ogg",
+    "bytes": 11761,
+    "sha256": "93b3bbcd06380eec54335d1869924db6ff2cc6c1cb103502133d78484c5ca836",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "leaves01.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/leaves02.ogg",
+    "bytes": 11823,
+    "sha256": "477c35bfd3f740915b24f93cb66364523217692d2749057f9b8be162eb8209f4",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "leaves02.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/gravel.ogg",
+    "bytes": 21087,
+    "sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+    "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+    "archiveUrl": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+    "archiveSha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "member": "gravel.ogg",
+    "author": "TinyWorlds, edited from pdsounds.org recordings",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/cloth01.ogg",
+    "bytes": 8748,
+    "sha256": "ac461649be5e323da29227df7633d1076a905af983e0e587905216dbf85cdb91",
+    "source": "https://opengameart.org/content/footsteps-leather-cloth-armor",
+    "archiveUrl": "https://opengameart.org/sites/default/files/footsteps.zip",
+    "archiveSha256": "94b5155d119d9378315c2b4457c00098d78a36f2a2c436d5145687d1d3bad257",
+    "member": "footsteps/step_cloth1.ogg",
+    "author": "Brandon Morris (HaelDB / Augmentality)",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/cloth02.ogg",
+    "bytes": 8843,
+    "sha256": "32b40b43e45c7ac2eb68340f0ca39a40618aae82747ffd7457a23243a5c6d290",
+    "source": "https://opengameart.org/content/footsteps-leather-cloth-armor",
+    "archiveUrl": "https://opengameart.org/sites/default/files/footsteps.zip",
+    "archiveSha256": "94b5155d119d9378315c2b4457c00098d78a36f2a2c436d5145687d1d3bad257",
+    "member": "footsteps/step_cloth2.ogg",
+    "author": "Brandon Morris (HaelDB / Augmentality)",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/cloth03.ogg",
+    "bytes": 8890,
+    "sha256": "8dcc5540225edb7509d84b4ca4c5289e171dc55d6ad4d1e6b5948997fef88296",
+    "source": "https://opengameart.org/content/footsteps-leather-cloth-armor",
+    "archiveUrl": "https://opengameart.org/sites/default/files/footsteps.zip",
+    "archiveSha256": "94b5155d119d9378315c2b4457c00098d78a36f2a2c436d5145687d1d3bad257",
+    "member": "footsteps/step_cloth3.ogg",
+    "author": "Brandon Morris (HaelDB / Augmentality)",
+    "license": "CC0-1.0"
+  },
+  {
+    "path": "src/ForestExpedition/Assets/Resources/ForestFoley/cloth04.ogg",
+    "bytes": 7532,
+    "sha256": "afefb124b4059a2324a921694b26ac0baefb83d157707766bd2fa5649b7c0a78",
+    "source": "https://opengameart.org/content/footsteps-leather-cloth-armor",
+    "archiveUrl": "https://opengameart.org/sites/default/files/footsteps.zip",
+    "archiveSha256": "94b5155d119d9378315c2b4457c00098d78a36f2a2c436d5145687d1d3bad257",
+    "member": "footsteps/step_cloth4.ogg",
+    "author": "Brandon Morris (HaelDB / Augmentality)",
+    "license": "CC0-1.0"
+  }
+]

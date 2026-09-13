@@ -163,48 +163,66 @@ def tree(name: str, seed: int, height: float, width: float, low_detail: bool = F
     randomizer = random.Random(seed)
     wood = MeshBuilder()
     needles = MeshBuilder()
-    lean = Vector((randomizer.uniform(-0.15, 0.15), randomizer.uniform(-0.14, 0.14), 0))
+    lean = Vector((randomizer.uniform(-0.48, 0.48), randomizer.uniform(-0.35, 0.35), 0))
     trunk_points = []
     trunk_radii = []
     for index in range(19):
         fraction = index / 18
         trunk_points.append(Vector((lean.x * fraction + math.sin(fraction * 5) * 0.035, lean.y * fraction, height * fraction)))
-        trunk_radii.append(0.29 * (1 - fraction) ** 1.2 + 0.007)
+        trunk_radii.append((0.29 * (1 - fraction) ** 1.2 + 0.007) * (1 + 0.48 * math.exp(-fraction * 30)))
     wood.tube(trunk_points, trunk_radii, 8 if low_detail else 12)
-    whorls = 9 if low_detail else 15
+    # Both detail levels consume the same random sequence and retain branch centres.
+    # Only cross sections / duplicate cards are reduced in the distant version.
+    for root in range(6):
+        angle = root * math.tau / 6 + randomizer.uniform(-0.25, 0.25)
+        radial = Vector((math.cos(angle), math.sin(angle), 0))
+        reach = randomizer.uniform(0.6, 1.05)
+        wood.tube([Vector((0, 0, 0.48)), radial * 0.34 + Vector((0, 0, 0.18)),
+                   radial * reach + Vector((0, 0, 0.015))], [0.12, 0.10, 0.012], 5 if low_detail else 8)
+    for stub in range(7):
+        angle = randomizer.uniform(0, math.tau)
+        origin = Vector((0, 0, height * randomizer.uniform(0.08, 0.28)))
+        radial = Vector((math.cos(angle), math.sin(angle), 0.15))
+        reach = randomizer.uniform(0.23, 0.85)
+        wood.tube([origin, origin + radial * reach * 0.75, origin + radial * reach + Vector((0, 0, -0.08))],
+                  [0.045, 0.021, 0.007], 4 if low_detail else 6)
+    whorls = 15
     for level in range(whorls):
         height_fraction = 0.24 + (level / whorls) * 0.73
         branch_height = height * height_fraction
         canopy_fraction = (height_fraction - 0.24) / 0.76
         branch_length = width * (1 - canopy_fraction) ** 0.65
-        branch_count = 4 if low_detail else randomizer.choice((5, 6, 7))
+        branch_count = randomizer.choice((5, 6, 7))
         angle_offset = level * 2.3999632297 + randomizer.uniform(-0.4, 0.4)
         for branch in range(branch_count):
             angle = angle_offset + branch / branch_count * math.tau + randomizer.uniform(-0.15, 0.15)
-            length = branch_length * randomizer.uniform(0.76, 1.16)
+            length = branch_length * randomizer.uniform(0.58, 1.2) * (0.88 + 0.18 * math.sin(angle * 2 + seed))
             radial = Vector((math.cos(angle), math.sin(angle), 0))
             sideways = Vector((-math.sin(angle), math.cos(angle), 0))
             origin = Vector((lean.x * height_fraction, lean.y * height_fraction, branch_height + randomizer.uniform(-0.18, 0.18)))
-            droop = length * randomizer.uniform(0.15, 0.28)
+            droop = length * randomizer.uniform(0.18, 0.39)
 
             def branch_point(fraction: float) -> Vector:
                 return origin + radial * (length * fraction) + sideways * (math.sin(fraction * 2.6) * length * 0.06) + Vector((0, 0, -droop * math.sin(fraction * 1.5) + fraction ** 3 * 0.18))
 
             wood.tube([branch_point(step / 4) for step in range(5)], [max(0.004, (1 - step / 4) * 0.034 * (1 - canopy_fraction) + 0.003) for step in range(5)], 4 if low_detail else 6)
-            clusters = 3 if low_detail else 5
+            clusters = 5
             for cluster in range(clusters):
                 fraction = 0.25 + cluster / max(1, clusters - 1) * 0.72
                 base = branch_point(fraction)
                 for sign in (-1, 1):
                     direction = (radial * 0.66 + sideways * (sign * 0.8) + Vector((0, 0, 0.25 + canopy_fraction * 0.25))).normalized()
                     side = direction.cross(Vector((0, 0, 1))).normalized()
-                    card_length = (0.76 if not low_detail else 1.1) * (0.65 + length * 0.21) * randomizer.uniform(0.8, 1.2)
+                    card_length = 0.86 * (0.65 + length * 0.21) * randomizer.uniform(0.8, 1.2)
                     card_width = card_length * 0.62
-                    twig_card(needles, base, direction, side, card_length, card_width)
+                    if not low_detail or cluster % 2 == 0:
+                        twig_card(needles, base, direction, side, card_length * (1.35 if low_detail else 1), card_width * (1.2 if low_detail else 1))
                     if not low_detail:
+                        wood.tube([base, base + direction * card_length * 0.55, base + direction * card_length * 0.88],
+                                  [0.009, 0.005, 0.0015], 3)
                         crossed = (side * 0.22 + direction.cross(side) * 0.97).normalized()
                         twig_card(needles, base, direction, crossed, card_length * 0.9, card_width)
-            twig_card(needles, branch_point(0.95), (radial + Vector((0, 0, 0.55))).normalized(), sideways, 0.8 if not low_detail else 1.1, 0.48)
+            twig_card(needles, branch_point(0.95), (radial + Vector((0, 0, 0.55))).normalized(), sideways, 0.9, 0.52)
     objects = [wood.object("Bark", material("Bark", "bark"), True), needles.object("Needles", material("Needles", "pine_needles", True))]
     export(name, objects)
 
@@ -454,6 +472,19 @@ def main() -> None:
         raise FileNotFoundError("Run fetch_assets.py before building geometry.")
     if "--preview-only" in sys.argv:
         preview()
+        return
+    if "--trees-only" in sys.argv:
+        manifest_path = ART / "model-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for name, seed, height, width in (("pine_a", 4301, 12.8, 2.7), ("pine_b", 9917, 15.4, 3.1)):
+            tree(name, seed, height, width)
+            tree(name + "_lod", seed, height, width, True)
+        validate_exports()
+        manifest["models"].update(REPORT)
+        manifest["treeConstruction"] = "Irregular connected branch and twig meshes with basal roots, dead lower limbs and photographed crossed needle cards. Both detail levels preserve identical seeded branch centres."
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if "--preview" in sys.argv:
+            preview()
         return
     if "--stage-birch" in sys.argv:
         stage = REPOSITORY / "tools" / "forest" / ".cache" / "birch"

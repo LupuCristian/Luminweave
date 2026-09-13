@@ -22,7 +22,7 @@ TEXTURES = ART / "Textures"
 SOURCES = ART / "SourceData~"
 ASSET_IDS = (
     "forrest_ground_01", "bark_brown_02", "pine_tree_01",
-    "rock_moss_set_01", "fern_02", "grass_medium_02", "gravel_ground_01",
+    "rock_moss_set_01", "fern_02", "grass_medium_02", "gravel_ground_01", "forest_leaves_04",
 )
 USER_AGENT = "ForestExpeditionAssetBuild/1.0 (local game asset preparation)"
 BROADLEAF_ARCHIVES = (
@@ -81,7 +81,8 @@ def discover_sources() -> list[tuple[dict, Path]]:
     def texture(asset: str, channel: str, name: str, resolution: str = "2k", extension: str = "jpg") -> None:
         requests.append((metadata[asset][channel][resolution][extension], TEXTURES / f"{name}.{extension}"))
 
-    for asset, prefix in [("forrest_ground_01", "forest_floor"), ("bark_brown_02", "bark"), ("gravel_ground_01", "shore")]:
+    for asset, prefix in [("forrest_ground_01", "forest_floor"), ("bark_brown_02", "bark"),
+                          ("gravel_ground_01", "shore"), ("forest_leaves_04", "forest_litter")]:
         for channel, suffix in [("Diffuse", "albedo"), ("nor_gl", "normal"), ("Rough", "roughness")]:
             texture(asset, channel, f"{prefix}_{suffix}")
     for channel, suffix, extension in [

@@ -7,8 +7,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: DeerCoat
+    second: {fileID: 2100000, guid: 0599a40b6d819ce41a2c6ca828215310, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: DeerDark
     second: {fileID: 2100000, guid: d65042065547aa340aed5e99950d2a93, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DeerFace
+    second: {fileID: 2100000, guid: a59ad366cea11d044b98fd48c1f4aaca, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -64,6 +74,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: RifleWood
     second: {fileID: 2100000, guid: 2a829c019cbc53c418128c6dc4af6bc3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RiverFish
+    second: {fileID: 2100000, guid: 28356c47b29064f48b020590513c4a78, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

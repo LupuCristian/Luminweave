@@ -10,6 +10,7 @@
     "https://polyhaven.com/a/fern_02",
     "https://polyhaven.com/a/grass_medium_02",
     "https://polyhaven.com/a/gravel_ground_01",
+    "https://polyhaven.com/a/forest_leaves_04",
     "https://ambientcg.com/a/Bark004",
     "https://ambientcg.com/a/LeafSet024"
   ],
@@ -300,6 +301,27 @@
       "bytes": 1582667,
       "md5": "0dec2b0888927ea575a5cb41fcc58a46",
       "sha256": "18d0214f0b5b916d2439a24eef32ac82574f3fc34d1bef02fc92abfbf3d69fce"
+    },
+    {
+      "path": "Textures/forest_litter_albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_leaves_04/forest_leaves_04_diff_2k.jpg",
+      "bytes": 1539210,
+      "md5": "a6cfde9e6846f5aa27bcbe0a58fe9907",
+      "sha256": "a4f964eb32909ef9b41dbf4000bde142995711b7b755850f6523eb4d99c4a5d4"
+    },
+    {
+      "path": "Textures/forest_litter_normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_leaves_04/forest_leaves_04_nor_gl_2k.jpg",
+      "bytes": 2187173,
+      "md5": "556be132fa21f23036afc33cd12cd4d8",
+      "sha256": "4870de640c043377b2f992337477cab9ff26f915b6cd5302cf2cb41d94b0c339"
+    },
+    {
+      "path": "Textures/forest_litter_roughness.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_leaves_04/forest_leaves_04_rough_2k.jpg",
+      "bytes": 1227328,
+      "md5": "af02739e88a39f8760df09f28c64fee6",
+      "sha256": "80db3af88b964a24fbe3f9e2c1284c5d8426e51a0b776d8f1fca5a4e0fdd8b2f"
     },
     {
       "path": "Textures/birch_bark_albedo.jpg",
